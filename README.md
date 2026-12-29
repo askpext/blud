@@ -4,14 +4,12 @@
 
 <p align="center">
   <strong><a href="https://github.com/askpext/blud/releases/download/v1.1.0/Blud-1.1.0-windows-x64.exe">Download for Windows</a></strong> ·
-  <strong><a href="https://github.com/askpext/blud/releases/download/v1.0.0/Blud-1.0.0-macos-arm64.zip">Mac (v1.0)</a></strong> ·
+  <strong><a href="https://github.com/askpext/blud/releases/download/v1.1.0/Blud-1.1.0-macos-arm64.zip">Download for Mac</a></strong> ·
   <strong><a href="https://github.com/askpext/blud/releases/download/v1.1.0/blud_1.1.0_amd64.deb">Download for Ubuntu</a></strong> ·
   <a href="https://github.com/askpext/blud/releases/download/v1.1.0/blud-1.1.0-linux-x64.tar.gz">Other Linux</a>
 </p>
 
 <p align="center"><img src="assets/dashboard.png" width="360" alt="Blud showing connected realme Buds T200x, both earbuds at 100%, Ambient mode, Clear Bass and dual connection on."></p>
-
-Mac users can download v1.0 while v1.1 builds. The expanded catalog and connection reports require v1.1.
 
 ## Get started
 
