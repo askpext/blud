@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>Blud</string>
+<key>CFBundleIdentifier</key><string>io.askpext.blud</string>
+<key>CFBundleShortVersionString</key><string>1.0.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleExecutable</key><string>blud</string>
+<key>CFBundleIconFile</key><string>blud.icns</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSBluetoothAlwaysUsageDescription</key><string>Blud uses Bluetooth to read battery levels and apply your earbud settings.</string>
+<key>NSBluetoothPeripheralUsageDescription</key><string>Blud connects to your paired earbuds.</string>
+</dict></plist>

@@ -1,19 +1,76 @@
-name: Windows
+name: Desktop
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
-  desktop:
-    runs-on: windows-latest
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    env:
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: 1
+      MACOSX_DEPLOYMENT_TARGET: '12.0'
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
-      - run: cargo test --locked
-      - run: cargo build --locked
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libbluetooth-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libxcb1-dev libx11-dev libfontconfig1-dev libasound2-dev libxi-dev libgl1-mesa-dev libvulkan-dev libssl-dev libclang-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxrandr-dev libxcb-xkb-dev libxkbcommon-dev xvfb mesa-vulkan-drivers
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $rc = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\rc.exe' | Sort-Object FullName | Select-Object -Last 1
+          $rc.DirectoryName >> $env:GITHUB_PATH
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          mkdir dist
+          Copy-Item target/release/blud.exe dist/Blud-1.0.0-windows-x64.exe
+          Add-Type -AssemblyName System.Drawing
+          $icon=[Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path dist/*.exe).Path)
+          if (!$icon) { throw "Missing icon" }
+          $icon.Dispose()
+      - if: runner.os == 'Linux'
+        run: |
+          mkdir -p dist pkg/DEBIAN
+          install -Dm755 target/release/blud pkg/usr/bin/blud
+          install -Dm644 assets/blud.png pkg/usr/share/icons/hicolor/256x256/apps/io.askpext.blud.png
+          install -Dm644 packaging/blud.desktop pkg/usr/share/applications/io.askpext.blud.desktop
+          ldd target/release/blud
+          cat > pkg/DEBIAN/control <<'EOF'
+          Package: blud
+          Version: 1.0.0
+          Architecture: amd64
+          Maintainer: askpext <askpext@users.noreply.github.com>
+          Depends: bluez, libbluetooth3, libxkbcommon-x11-0, libwayland-client0, libfontconfig1, libvulkan1, libc6 (>= 2.39), libx11-xcb1, libx11-6, libxcb1
+          Description: Desktop controls for Bluetooth earbuds
+          EOF
+          dpkg-deb --root-owner-group --build pkg dist/blud_1.0.0_amd64.deb
+          dpkg-deb -c dist/*.deb
+          tar czf dist/blud-1.0.0-linux-x64.tar.gz -C pkg/usr bin share
+          xvfb-run -a timeout 8s target/release/blud || test $? = 124
+      - if: runner.os == 'macOS'
+        run: |
+          mkdir -p dist Blud.app/Contents/{MacOS,Resources}
+          cp packaging/Info.plist Blud.app/Contents/
+          cp assets/blud.icns Blud.app/Contents/Resources/
+          cp target/release/blud Blud.app/Contents/MacOS/
+          plutil -lint Blud.app/Contents/Info.plist
+          iconutil -c iconset assets/blud.icns -o check.iconset
+          codesign -s - --force Blud.app
+          codesign --verify --strict Blud.app
+          file Blud.app/Contents/MacOS/blud | grep arm64
+          ditto -c -k --keepParent Blud.app dist/Blud-1.0.0-macos-arm64.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: blud-windows-x64
-          path: target/debug/blud.exe
+          name: blud-${{ runner.os }}
+          path: dist/*
+          if-no-files-found: error

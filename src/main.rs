@@ -1,6 +1,16 @@
 #![windows_subsystem = "windows"]
+#[cfg(windows)]
+#[path = "windows.rs"]
+mod platform;
+#[cfg(target_os = "macos")]
+#[path = "macos.rs"]
+mod platform;
+#[cfg(target_os = "linux")]
+#[path = "linux.rs"]
+mod platform;
 mod protocol;
 mod radio;
+#[cfg(windows)]
 mod tray;
 use gpui::{prelude::*, *};
 use gpui_platform::application;
@@ -339,7 +349,13 @@ impl Render for Blud {
         let mut shell = div()
             .relative()
             .size_full()
-            .font_family("Segoe UI")
+            .font_family(if cfg!(windows) {
+                "Segoe UI"
+            } else if cfg!(target_os = "macos") {
+                "Helvetica Neue"
+            } else {
+                "DejaVu Sans"
+            })
             .bg(rgb(PAPER))
             .px(px(16.))
             .pb(px(16.))
@@ -390,9 +406,7 @@ impl Render for Blud {
                         .id("settings")
                         .cursor_pointer()
                         .on_click(cx.listener(|s, _, _, cx| {
-                            let _ = std::process::Command::new("explorer.exe")
-                                .arg("ms-settings:bluetooth")
-                                .spawn();
+                            platform::settings();
                             s.menu = false;
                             cx.notify()
                         })),
@@ -427,11 +441,18 @@ impl Render for Blud {
     }
 }
 fn main() {
+    #[cfg(windows)]
     let _tray = tray::Tray::new();
     application().run(|cx: &mut App| {
         let bounds = Bounds::centered(None, size(px(464.), px(612.)), cx);
         cx.open_window(
             WindowOptions {
+                app_id: Some("io.askpext.blud".into()),
+                icon: Some(Arc::new(
+                    image::load_from_memory(include_bytes!("../assets/blud.png"))
+                        .unwrap()
+                        .into_rgba8(),
+                )),
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 is_resizable: false,
                 titlebar: Some(TitlebarOptions {

@@ -1,10 +1,11 @@
 [package]
 name = "blud"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
 license = "MIT"
 
 [dependencies]
+image = { version = '0.25', default-features = false, features = ['png'] }
 gpui = "=0.3.0"
 gpui_platform = "=0.3.0"
 windows-sys = { version = "0.61", features = ["Win32_Devices_Bluetooth", "Win32_Networking_WinSock", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_Graphics_Gdi"] }
@@ -12,3 +13,17 @@ windows-sys = { version = "0.61", features = ["Win32_Devices_Bluetooth", "Win32_
 [profile.dev]
 debug = 0
 incremental = false
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+gpui_platform = { version = "=0.3.0", features = ["runtime_shaders"] }
+
+[build-dependencies]
+cc = "1"
+
+[profile.release]
+debug = 0
+strip = true
+opt-level = 1
+

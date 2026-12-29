@@ -31,26 +31,14 @@ impl Tray {
             if owner.is_null() {
                 return;
             }
-            let mut pixels = [0u32; 32 * 32];
-            for y in 0usize..32 {
-                for x in 0usize..32 {
-                    let h = [4, 8, 12, 6, 9, 4][(x / 5).min(5)];
-                    pixels[y * 32 + x] =
-                        if x >= 2 && x < 30 && (x - 2) % 5 < 3 && y.abs_diff(16) < h {
-                            0xfffff4cf
-                        } else {
-                            0xff0c3142
-                        };
-                }
-            }
-            let icon = CreateIcon(
-                null_mut(),
-                32,
-                32,
-                1,
-                32,
-                [0; 128].as_ptr(),
-                pixels.as_ptr().cast(),
+            let module = windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(null_mut());
+            let icon = LoadImageW(
+                module,
+                101usize as *const u16,
+                IMAGE_ICON,
+                16,
+                16,
+                LR_DEFAULTCOLOR,
             );
             let mut data = NOTIFYICONDATAW {
                 cbSize: size_of::<NOTIFYICONDATAW>() as _,

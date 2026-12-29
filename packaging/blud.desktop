@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Blud
+Comment=Earbud controls
+Exec=blud
+Icon=io.askpext.blud
+Categories=AudioVideo;Audio;
+Terminal=false
+StartupWMClass=io.askpext.blud
