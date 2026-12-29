@@ -1,13 +1,23 @@
 name: Desktop
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      sign_windows:
+        description: Request an approved Windows release signature (main only)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   package:
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-24.04, macos-15]
+        os: ${{ fromJSON(inputs.sign_windows && '["windows-latest"]' || '["windows-latest","ubuntu-24.04","macos-15"]') }}
     runs-on: ${{ matrix.os }}
     env:
       CARGO_PROFILE_RELEASE_OPT_LEVEL: 1
@@ -69,8 +79,55 @@ jobs:
           codesign --verify --strict Blud.app
           file Blud.app/Contents/MacOS/blud | grep arm64
           ditto -c -k --keepParent Blud.app dist/Blud-1.1.0-macos-arm64.zip
-      - uses: actions/upload-artifact@v4
+      - id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: blud-${{ runner.os }}
           path: dist/*
+          if-no-files-found: error
+
+  sign-windows:
+    if: github.event_name == 'workflow_dispatch' && inputs.sign_windows && github.ref == 'refs/heads/main' && github.repository == 'askpext/blud'
+    needs: package
+    runs-on: windows-latest
+    environment: windows-signing
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Request Authenticode signature
+        uses: SignPath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          github-artifact-id: ${{ needs.package.outputs.artifact_id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed
+      - name: Verify publisher, trust and timestamp
+        shell: pwsh
+        env:
+          EXPECTED_PUBLISHER: ${{ vars.SIGNPATH_PUBLISHER }}
+        run: |
+          $files = @(Get-ChildItem signed -File -Filter 'Blud-*-windows-x64.exe')
+          if ($files.Count -ne 1) { throw 'Expected one signed Blud executable' }
+          $exe = $files[0]
+          $sig = Get-AuthenticodeSignature -LiteralPath $exe.FullName
+          if ($sig.Status -ne 'Valid' -or !$sig.TimeStamperCertificate) {
+            throw "Missing trusted, timestamped signature ($($sig.Status))"
+          }
+          $publisher = $sig.SignerCertificate.GetNameInfo('SimpleName', $false)
+          if (!$env:EXPECTED_PUBLISHER -or $publisher -ne $env:EXPECTED_PUBLISHER) {
+            throw "Unexpected publisher: $publisher"
+          }
+          $hash = (Get-FileHash -LiteralPath $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($exe.Name)" | Set-Content signed/SHA256SUMS -Encoding ascii
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: blud-Windows-signed
+          path: |
+            signed/Blud-*-windows-x64.exe
+            signed/SHA256SUMS
           if-no-files-found: error

@@ -90,3 +90,12 @@ For device reports include the exact model, firmware, OS, and which controls wor
 Thanks to [QuickBuds](https://github.com/spizganed/QuickBuds/blob/main/docs/OPPO-PROTOCOL.md) for the Realme protocol documentation, and to [ear (web)](https://github.com/radiance-project/ear-web) and [Nothing Windows UI](https://github.com/noiab3d/nothing-windows-ui) for reference material on Nothing and CMF devices.
 
 Independent community project. Blud is unaffiliated with the device manufacturers. [MIT license](LICENSE).
+
+## Windows code signing
+
+The public 1.1.0 EXE is unsigned. The [Desktop workflow](.github/workflows/windows.yml) includes an opt-in SignPath job. It needs an approved signing project before use.
+
+1. [Apply to SignPath Foundation](https://signpath.org/apply) and follow its [terms](https://signpath.org/terms), including publishing the approved project policy before signing. Configure the GitHub connector, a single Windows EXE in the artifact ZIP, a main-branch restriction and human release approval.
+2. Protect the GitHub environment `windows-signing` for main only. Add the submitter-only secret `SIGNPATH_API_TOKEN` and variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_POLICY_SLUG` and `SIGNPATH_PUBLISHER` (the expected certificate simple name).
+3. Run **Desktop** manually on main with **Request an approved Windows release signature** checked. This runs only the Windows build. A separate job requests signing and verifies Authenticode trust, timestamp presence and publisher. Ordinary pushes and pull requests never run that job.
+4. For a new release use only the EXE from `blud-Windows-signed`. Include its post-signing hash in the combined release checksums. If signing fails, stop the signed release. Never substitute the raw build.
