@@ -24,11 +24,14 @@ pub struct View {
     pub active: Option<Device>,
     pub state: State,
     pub level: Option<u8>,
+    pub ids: Option<String>,
     pub message: String,
 }
 struct Link {
     stream: Stream,
     seq: u8,
+    firmware: Option<String>,
+    product: Option<String>,
     device: Device,
 }
 impl Link {
@@ -44,6 +47,11 @@ impl Link {
         let mut state = State::default();
         for (id, p) in model.queries() {
             if id == 0x100 && self.seq != 0 {
+                continue;
+            }
+            if (id == 0x103 && self.product.is_some())
+                || (matches!(id, 0x105 | 0xc042) && self.firmware.is_some())
+            {
                 continue;
             }
             self.send(id, p)?;
@@ -70,9 +78,21 @@ impl Link {
                 break;
             }
         }
-        if state == State::default() {
+        if state.battery == [None; 3]
+            && state.noise.is_none()
+            && state.eq.is_none()
+            && state.dual.is_none()
+        {
             return Err(std::io::ErrorKind::TimedOut.into());
         }
+        if state.firmware.is_some() {
+            self.firmware = state.firmware.clone()
+        }
+        if state.product.is_some() {
+            self.product = state.product.clone()
+        }
+        state.firmware = self.firmware.clone();
+        state.product = self.product.clone();
         Ok(state)
     }
 }
@@ -104,6 +124,9 @@ pub fn start() -> (Sender<Request>, Receiver<View>) {
                 .cloned();
             if view.active != active {
                 link = None;
+                view.ids = active
+                    .as_ref()
+                    .and_then(|d| crate::platform::model_ids(d.addr));
                 view.state = State::default()
             }
             view.level = None;
@@ -143,6 +166,8 @@ pub fn start() -> (Sender<Request>, Receiver<View>) {
                                 let mut session = Link {
                                     stream,
                                     seq: 0,
+                                    firmware: None,
+                                    product: None,
                                     device: d.clone(),
                                 };
                                 thread::sleep(Duration::from_millis(300));

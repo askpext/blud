@@ -26,7 +26,9 @@ pub fn list() -> Vec<Device> {
                 let name = String::from_utf16_lossy(
                     info.szName.split(|c| *c == 0).next().unwrap_or_default(),
                 );
-                if let Some(model) = Model::detect(&name) {
+                if let Some(model) = Model::detect(&name).or_else(|| {
+                    (info.ulClassofDevice & 0x1f00 == 0x0400).then_some(Model::Basic("Unknown"))
+                }) {
                     devices.push(Device {
                         name,
                         model,
@@ -102,4 +104,12 @@ pub fn sound_settings() {
     let _ = std::process::Command::new("explorer.exe")
         .arg("ms-settings:sound")
         .spawn();
+}
+pub fn model_ids(addr: u64) -> Option<String> {
+    unsafe extern "C" {
+        fn blud_model_ids(addr: u64, vid: *mut u32, pid: *mut u32) -> i32;
+    }
+    let (mut vid, mut pid) = (0, 0);
+    (unsafe { blud_model_ids(addr, &mut vid, &mut pid) } != 0)
+        .then(|| format!("VID {vid:08X} / PID {pid:04X}"))
 }

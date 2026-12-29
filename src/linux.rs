@@ -46,7 +46,22 @@ fn parse(paired: &str, online: &str) -> Vec<Device> {
             let (address, name) = l.strip_prefix("Device ")?.split_once(' ')?;
             let addr = u64::from_str_radix(&address.replace(':', ""), 16).ok()?;
             Some(Device {
-                model: Model::detect(name)?,
+                model: Model::detect(name).or_else(|| {
+                    if !online
+                        .lines()
+                        .any(|s| s.split_whitespace().nth(1) == Some(address))
+                    {
+                        return None;
+                    }
+                    let output = Command::new("bluetoothctl")
+                        .args(["info", address])
+                        .env("LC_ALL", "C")
+                        .output()
+                        .ok()?;
+                    let text = String::from_utf8_lossy(&output.stdout);
+                    text.contains("0000110b-0000-1000-8000-00805f9b34fb")
+                        .then_some(Model::Basic("Unknown"))
+                })?,
                 addr,
                 name: name.into(),
                 connected: online
@@ -124,4 +139,27 @@ pub fn sound_settings() {
     {
         let _ = Command::new("pavucontrol").spawn();
     }
+}
+pub fn model_ids(addr: u64) -> Option<String> {
+    let mac = addr.to_be_bytes()[2..]
+        .iter()
+        .map(|b| format!("{b:02X}"))
+        .collect::<Vec<_>>()
+        .join(":");
+    let out = Command::new("bluetoothctl")
+        .args(["info", &mac])
+        .env("LC_ALL", "C")
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let alias = text
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("Modalias: bluetooth:v"))?;
+    let (v, rest) = alias.split_once('p')?;
+    let (p, _) = rest.split_once('d')?;
+    Some(format!(
+        "VID {:04X} / PID {:04X}",
+        u16::from_str_radix(v, 16).ok()?,
+        u16::from_str_radix(p, 16).ok()?
+    ))
 }

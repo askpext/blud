@@ -11,6 +11,7 @@ mod platform;
 mod platform;
 mod protocol;
 mod radio;
+mod report;
 #[cfg(windows)]
 mod tray;
 use gpui::{prelude::*, *};
@@ -33,6 +34,7 @@ struct Blud {
     tx: Sender<Request>,
     busy: bool,
     menu: bool,
+    report: Option<report::Report>,
     catalog: bool,
     eq_open: bool,
 }
@@ -126,6 +128,7 @@ impl Blud {
             tx,
             busy: false,
             menu: false,
+            report: None,
             catalog: false,
             eq_open: false,
         }
@@ -187,6 +190,21 @@ impl Render for Blud {
             .child(
                 row()
                     .gap_2()
+                    .child(
+                        label("Not connecting?", 13., 0x176382)
+                            .id("help")
+                            .px_1()
+                            .py_1()
+                            .rounded_md()
+                            .hover(|s| s.bg(rgb(0xe2d7b6)))
+                            .cursor_pointer()
+                            .on_click(cx.listener(|s, _, _, cx| {
+                                s.eq_open = false;
+                                s.menu = false;
+                                s.report = Some(report::Report::new(&s.view));
+                                cx.notify()
+                            })),
+                    )
                     .child(
                         label("Devices", 14., INK)
                             .id("devices")
@@ -525,6 +543,92 @@ impl Render for Blud {
                 )
             }
             shell = shell.child(menu)
+        }
+        if let Some(r) = &self.report {
+            let mut card = div()
+                .absolute()
+                .inset_0()
+                .bg(rgb(PAPER))
+                .p(px(24.))
+                .occlude()
+                .child(
+                    row()
+                        .justify_between()
+                        .child(label("Not connecting?", 23., INK).font_weight(FontWeight::BOLD))
+                        .child(
+                            label("×", 24., INK)
+                                .px_2()
+                                .id("dismiss")
+                                .cursor_pointer()
+                                .on_click(cx.listener(|s, _, _, cx| {
+                                    s.report = None;
+                                    cx.notify()
+                                })),
+                        ),
+                )
+                .child(label("Review the details for your public GitHub issue.", 14., INK).mb_3());
+            let mut fields = div().bg(rgb(INK)).rounded_lg().p_3();
+            for (k, val) in [
+                ("Brand", r.brand),
+                ("Model", r.name()),
+                ("Product ID", &r.product),
+                ("Hardware", &r.ids),
+                ("Firmware", &r.firmware),
+                ("Connection", &r.status),
+                ("Support", r.support),
+                ("System", &r.system),
+            ] {
+                fields = fields.child(
+                    row()
+                        .justify_between()
+                        .h(px(27.))
+                        .child(label(k, 13., MINT))
+                        .child(label(val.to_owned(), 13., FOAM).max_w(px(272.)).truncate()),
+                );
+            }
+            card = card.child(fields);
+            if let Some(alias) = &r.alias {
+                card = card.child(
+                    label(
+                        format!(
+                            "{} Include Bluetooth name: {}",
+                            if r.share_alias { "☑" } else { "☐" },
+                            alias
+                        ),
+                        14.,
+                        INK,
+                    )
+                    .py_2()
+                    .id("alias")
+                    .cursor_pointer()
+                    .on_click(cx.listener(|s, _, _, cx| {
+                        if let Some(r) = s.report.as_mut() {
+                            r.share_alias = !r.share_alias
+                        }
+                        cx.notify()
+                    })),
+                );
+            }
+            if r.support != "Undetected" {
+                card = card.child(
+                    label("My earbuds aren't listed  ›", 14., 0x176382)
+                        .py_1()
+                        .id("missing")
+                        .cursor_pointer()
+                        .on_click(cx.listener(|s, _, _, cx| {
+                            s.report = Some(report::Report::new(&View::default()));
+                            cx.notify()
+                        })),
+                );
+            }
+            card=card.child(label("We aim to list your model within 12 hours. Full controls may take more testing.",15.,INK).mt_2().font_weight(FontWeight::SEMIBOLD))
+                .child(label("GitHub opens with the details filled in. Add anything missing, then select Create issue to publish.",14.,INK).mt_2())
+                .child(row().mt_3().gap_2()
+                    .child(label("Open GitHub issue  ↗",15.,FOAM).bg(rgb(INK)).px_3().py_2().rounded_md().id("issue").cursor_pointer().on_click(cx.listener(|s,_,_,cx|{
+                        if let Some(r)=&s.report{cx.open_url(&r.url())}
+                    })))
+                    .child(label("Back",15.,INK).px_3().py_2().id("back-help").cursor_pointer().on_click(cx.listener(|s,_,_,cx|{s.report=None;cx.notify()}))));
+            shell = shell.child(card);
         }
         shell
     }

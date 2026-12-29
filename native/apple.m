@@ -28,7 +28,7 @@ void blud_list(void *ctx,void (*found)(void *,uint64_t,const char *,int)){
     @autoreleasepool{
         for(IOBluetoothDevice *d in [IOBluetoothDevice pairedDevices]){
             NSString *name=[d name];
-            if(name && identifier(d))found(ctx,identifier(d),name.UTF8String,[d isConnected]);
+            if(name && identifier(d))found(ctx,identifier(d),name.UTF8String,([d isConnected]?1:0) | (([d classOfDevice] & 0x1f00)==0x0400?2:0));
         }
     }
 }
@@ -114,5 +114,21 @@ int blud_battery(uint64_t addr){
             }
         }
         return -1;
+    }
+}
+int blud_model_ids(uint64_t addr, unsigned *vendor, unsigned *product) {
+    @autoreleasepool {
+        for(IOBluetoothDevice *d in [IOBluetoothDevice pairedDevices]){
+            if(identifier(d)!=addr)continue;
+            IOBluetoothSDPServiceRecord *record=[d getServiceRecordForUUID:[IOBluetoothSDPUUID uuid16:0x1200]];
+            if(!record)continue;
+            NSNumber *v=[[record getAttributeDataElement:0x0201] getNumberValue];
+            NSNumber *p=[[record getAttributeDataElement:0x0202] getNumberValue];
+            if(!v || !p)return 0;
+            *vendor=v.unsignedShortValue;
+            *product=p.unsignedShortValue;
+            return 1;
+        }
+        return 0;
     }
 }

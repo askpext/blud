@@ -29,13 +29,15 @@ pub fn list() -> Vec<Device> {
         let name = unsafe { CStr::from_ptr(text) }
             .to_string_lossy()
             .into_owned();
-        if let Some(model) = Model::detect(&name) {
+        if let Some(model) =
+            Model::detect(&name).or_else(|| (connected & 2 != 0).then_some(Model::Basic("Unknown")))
+        {
             // The callback runs synchronously during blud_list.
             unsafe { &mut *ctx.cast::<Vec<Device>>() }.push(Device {
                 name,
                 addr,
                 model,
-                connected: connected != 0,
+                connected: connected & 1 != 0,
             });
         }
     }
@@ -96,4 +98,12 @@ pub fn sound_settings() {
     let _ = Command::new("open")
         .arg("x-apple.systempreferences:com.apple.Sound-Settings.extension")
         .spawn();
+}
+pub fn model_ids(addr: u64) -> Option<String> {
+    unsafe extern "C" {
+        fn blud_model_ids(addr: u64, vid: *mut u32, pid: *mut u32) -> i32;
+    }
+    let (mut vid, mut pid) = (0, 0);
+    (unsafe { blud_model_ids(addr, &mut vid, &mut pid) } != 0)
+        .then(|| format!("VID {vid:04X} / PID {pid:04X}"))
 }

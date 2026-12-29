@@ -49,6 +49,14 @@ Only the two exact models in the first table use vendor commands. All other matc
 
 The large percentage is the lower of the available earbud readings. A dash means the device has not reported a value. Try opening the case lid to check the case battery. If audio works but Blud gets no reply, close other control apps and refresh. A vendor app on a second device may be holding the Bluetooth control channel.
 
+## Not connecting?
+
+Select your pair under **Devices**, then click **Not connecting?**. If the pair never appears, choose **My earbuds aren't listed**. Blud prepares an editable GitHub report with the model or family, shared vendor and product IDs, firmware when readable, connection state, OS and Blud version.
+
+Review it first. The Bluetooth name is optional because it can contain a personal name. The report excludes Bluetooth addresses, serial number fields, raw packets and the rest of your device list. **Open GitHub issue** sends the preview fields to GitHub in a browser URL, which can appear in browser history. Sign in if needed, add any missing model details and select **Create issue** to post publicly.
+
+Our target is to add catalog recognition within 12 hours of a useful report. Full controls may require protocol documentation and a volunteer with the device. Firmware usually cannot be read if the control link fails.
+
 ## Build from source
 
 Use current stable Rust. Windows builds need MSVC and the Windows SDK with `rc.exe` available. macOS builds need Xcode. Linux packages and the exact CI build steps are in the [desktop workflow](.github/workflows/windows.yml).

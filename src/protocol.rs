@@ -27,6 +27,8 @@ impl Model {
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
+    pub firmware: Option<String>,
+    pub product: Option<String>,
     pub battery: [Option<u8>; 3],
     pub charging: [bool; 3],
     pub noise: Option<u8>,
@@ -47,6 +49,14 @@ impl Change {
             Self::Dual(v) => s.dual == Some(v),
         }
     }
+}
+fn version(s: &str) -> Option<String> {
+    let raw = s.trim_start_matches(['v', 'V']);
+    (raw.len() <= 36
+        && raw
+            .split('.')
+            .all(|p| !p.is_empty() && p.len() <= 6 && p.bytes().all(|b| b.is_ascii_digit())))
+    .then(|| s.to_string())
 }
 fn crc(bytes: &[u8]) -> u16 {
     let mut c = 0xffff;
@@ -83,12 +93,20 @@ impl Model {
             Self::Basic(_) => vec![],
             Self::Realme => vec![
                 (0x100, &[]),
+                (0x103, &[]),
+                (0x105, &[]),
                 (0x106, &[]),
                 (0x10c, &[1, 1]),
                 (0x10f, &[]),
                 (0x10d, &[1, 17]),
             ],
-            Self::Cmf => vec![(0xc007, &[]), (0xc01e, &[]), (0xc050, &[]), (0xc027, &[])],
+            Self::Cmf => vec![
+                (0xc042, &[]),
+                (0xc007, &[]),
+                (0xc01e, &[]),
+                (0xc050, &[]),
+                (0xc027, &[]),
+            ],
         }
     }
     pub fn write(self, change: Change, state: &State) -> Option<(u16, Vec<u8>)> {
@@ -161,6 +179,31 @@ impl Model {
     }
     pub fn update(self, s: &mut State, id: u16, p: &[u8]) {
         match (self, id, p) {
+            (Self::Realme, 0x8103, [0, a, b, c, ..]) => {
+                s.product = Some(format!("{c:02X}{b:02X}{a:02X}"))
+            }
+            (Self::Realme, 0x8105, [0, count, bytes @ ..]) => {
+                if let Ok(text) = std::str::from_utf8(bytes) {
+                    let fields = text
+                        .trim_end_matches(char::from(0))
+                        .split(',')
+                        .collect::<Vec<_>>();
+                    if fields.len() == *count as usize * 3 && *count <= 12 {
+                        let versions = fields
+                            .chunks_exact(3)
+                            .filter(|row| matches!(row[0], "1" | "2" | "3") && row[1] == "2")
+                            .map(|row| row[2])
+                            .collect::<Vec<_>>()
+                            .join(".");
+                        s.firmware = version(&versions);
+                    }
+                }
+            }
+            (Self::Cmf, 0xc042, raw) => {
+                s.firmware = std::str::from_utf8(raw)
+                    .ok()
+                    .and_then(|s| version(s.trim_end_matches(char::from(0))))
+            }
             (Self::Realme, 0x8106, [0, n, rest @ ..])
             | (Self::Cmf, 0xc007 | 0xe001, [n, rest @ ..])
                 if rest.len() >= *n as usize * 2 =>
