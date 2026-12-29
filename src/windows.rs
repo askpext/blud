@@ -90,3 +90,16 @@ pub fn settings() {
         .arg("ms-settings:bluetooth")
         .spawn();
 }
+unsafe extern "C" {
+    fn blud_battery(addr: u64) -> i32;
+}
+pub fn battery(addr: u64) -> Option<u8> {
+    u8::try_from(unsafe { blud_battery(addr) })
+        .ok()
+        .filter(|v| *v <= 100)
+}
+pub fn sound_settings() {
+    let _ = std::process::Command::new("explorer.exe")
+        .arg("ms-settings:sound")
+        .spawn();
+}

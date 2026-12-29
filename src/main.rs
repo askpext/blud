@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+mod catalog;
 #[cfg(windows)]
 #[path = "windows.rs"]
 mod platform;
@@ -32,6 +33,7 @@ struct Blud {
     tx: Sender<Request>,
     busy: bool,
     menu: bool,
+    catalog: bool,
     eq_open: bool,
 }
 
@@ -124,6 +126,7 @@ impl Blud {
             tx,
             busy: false,
             menu: false,
+            catalog: false,
             eq_open: false,
         }
     }
@@ -151,7 +154,19 @@ impl Render for Blud {
             .map(|d| d.name.clone())
             .unwrap_or("Your earbuds".into());
         let status = if self.busy { "Syncing…" } else { &v.message };
-        let main = state.battery[..2].iter().flatten().min().copied();
+        let main = state.battery[..2]
+            .iter()
+            .flatten()
+            .min()
+            .copied()
+            .or(v.level);
+        let basic = v.active.as_ref().and_then(|d| {
+            if let Model::Basic(brand) = d.model {
+                Some(brand)
+            } else {
+                None
+            }
+        });
         let mut logo = row().gap(px(3.));
         for h in [8., 16., 23., 12., 18., 8.] {
             logo = logo.child(div().w(px(3.)).h(px(h)).bg(rgb(INK)))
@@ -182,6 +197,7 @@ impl Render for Blud {
                             .hover(|s| s.bg(rgb(0xe2d7b6)))
                             .on_click(cx.listener(|s, _, _, cx| {
                                 s.menu = !s.menu;
+                                s.catalog = false;
                                 s.eq_open = false;
                                 cx.notify()
                             })),
@@ -219,7 +235,12 @@ impl Render for Blud {
                     .absolute()
                     .left(px(20.))
                     .top(px(20.))
-                    .child(label(title, 20., FOAM).font_weight(FontWeight::SEMIBOLD))
+                    .child(
+                        label(title, 20., FOAM)
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .w(px(238.))
+                            .truncate(),
+                    )
                     .child(label(status.to_owned(), 13., 0xffffff).max_w(px(236.))),
             )
             .child(
@@ -368,8 +389,18 @@ impl Render for Blud {
                     .w_full()
                     .h(px(548.))
                     .child(hero)
-                    .child(cells)
-                    .child(panel),
+                    .when(basic.is_none(),|el|el.child(cells).child(panel))
+                    .when_some(basic,|el,brand|{
+                        let text=if !v.active.as_ref().is_some_and(|d|d.connected){"Connect your earbuds to check battery."}
+                        else if v.level.is_some(){"Battery reported by the computer."}else{"No battery level reported by the computer."};
+                        el.child(div().px(px(24.)).pt_3()
+                         .child(row().justify_between().child(label(brand,18.,FOAM).font_weight(FontWeight::SEMIBOLD)).child(label("Basic support",14.,MINT)))
+                         .child(label(text,14.,FOAM).mt_2())
+                         .child(label("Noise control, EQ and dual connection still need a model adapter.",14.,MINT).mt_1())
+                         .child(row().mt_5().gap_2()
+                             .child(label("Sound settings  ↗",14.,INK).px_3().py_2().rounded_md().bg(rgb(FOAM)).id("sound").cursor_pointer().on_click(|_,_,_|platform::sound_settings()))
+                             .child(label("Bluetooth  ↗",14.,FOAM).px_3().py_2().rounded_md().bg(rgb(TILE)).id("pair").cursor_pointer().on_click(|_,_,_|platform::settings()))))
+                    }),
             );
         if self.menu {
             let mut menu = div()
@@ -380,38 +411,96 @@ impl Render for Blud {
                 .p_2()
                 .rounded_lg()
                 .shadow_lg();
-            for (i, d) in v.devices.iter().enumerate() {
-                let addr = d.addr;
-                menu = menu.child(
-                    label(
-                        format!(
-                            "{}   ·   {}",
-                            d.name,
-                            if d.connected { "Connected" } else { "Paired" }
-                        ),
-                        15.,
-                        INK,
+            if self.catalog {
+                menu = menu
+                    .w(px(380.))
+                    .p_4()
+                    .child(
+                        label("‹  Back to devices", 15., INK)
+                            .mb_3()
+                            .id("back")
+                            .cursor_pointer()
+                            .on_click(cx.listener(|s, _, _, cx| {
+                                s.catalog = false;
+                                cx.notify()
+                            })),
                     )
-                    .p_2()
-                    .id(("device", i))
-                    .cursor_pointer()
-                    .hover(|s| s.bg(rgb(MINT)))
-                    .on_click(cx.listener(move |s, _, _, cx| s.send(Request::Select(addr), cx))),
-                );
-            }
-            shell = shell.child(
-                menu.child(
-                    label("Open Bluetooth settings  ↗", 14., 0x176382)
+                    .child(label("Device controls", 16., INK).font_weight(FontWeight::SEMIBOLD))
+                    .child(label("realme Buds T200x · CMF Buds 2a", 14., INK).mb_3())
+                    .child(
+                        label(
+                            format!("Basic support · {} brands", catalog::BRANDS.len()),
+                            16.,
+                            INK,
+                        )
+                        .font_weight(FontWeight::SEMIBOLD),
+                    )
+                    .child(
+                        label(
+                            "Recognized names show pairing status and battery when available.",
+                            14.,
+                            INK,
+                        )
+                        .mb_2(),
+                    )
+                    .child(label(
+                        catalog::BRANDS
+                            .iter()
+                            .map(|(name, _)| *name)
+                            .collect::<Vec<_>>()
+                            .join("  ·  "),
+                        14.,
+                        INK,
+                    ));
+            } else {
+                let mut list = div().id("paired-list").max_h(px(340.)).overflow_y_scroll();
+                for (i, d) in v.devices.iter().enumerate() {
+                    let addr = d.addr;
+                    list = list.child(
+                        label(
+                            format!(
+                                "{}   ·   {}",
+                                d.name,
+                                if d.connected { "Connected" } else { "Paired" }
+                            ),
+                            15.,
+                            INK,
+                        )
                         .p_2()
-                        .id("settings")
+                        .id(("device", i))
                         .cursor_pointer()
-                        .on_click(cx.listener(|s, _, _, cx| {
-                            platform::settings();
-                            s.menu = false;
-                            cx.notify()
-                        })),
-                ),
-            );
+                        .hover(|s| s.bg(rgb(MINT)))
+                        .on_click(
+                            cx.listener(move |s, _, _, cx| s.send(Request::Select(addr), cx)),
+                        ),
+                    );
+                }
+                menu = menu
+                    .w(px(338.))
+                    .child(list)
+                    .child(
+                        label("Supported devices  ›", 14., 0x176382)
+                            .p_2()
+                            .id("catalog")
+                            .cursor_pointer()
+                            .on_click(cx.listener(|s, _, _, cx| {
+                                s.catalog = true;
+                                cx.notify()
+                            })),
+                    )
+                    .child(
+                        label("Open Bluetooth settings  ↗", 14., 0x176382)
+                            .p_2()
+                            .id("settings")
+                            .cursor_pointer()
+                            .on_click(cx.listener(|s, _, _, cx| {
+                                platform::settings();
+                                s.menu = false;
+                                cx.notify()
+                            })),
+                    );
+            }
+            shell = shell.child(menu);
         }
         if self.eq_open && editable {
             let mut menu = div()

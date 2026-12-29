@@ -84,3 +84,16 @@ impl Drop for Stream {
         unsafe { blud_close(self.0) }
     }
 }
+unsafe extern "C" {
+    fn blud_battery(addr: u64) -> i32;
+}
+pub fn battery(addr: u64) -> Option<u8> {
+    u8::try_from(unsafe { blud_battery(addr) })
+        .ok()
+        .filter(|v| *v <= 100)
+}
+pub fn sound_settings() {
+    let _ = Command::new("open")
+        .arg("x-apple.systempreferences:com.apple.Sound-Settings.extension")
+        .spawn();
+}

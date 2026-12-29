@@ -14,10 +14,10 @@ Choose a package from [GitHub Releases](https://github.com/askpext/blud/releases
 
 | Platform | Package | How to run |
 | --- | --- | --- |
-| Windows 11 x64 | `Blud-1.0.0-windows-x64.exe` | Run the portable executable. Minimize it and click the tray icon to return. |
-| macOS on Apple Silicon | `Blud-1.0.0-macos-arm64.zip` | Unzip, move Blud to Applications and allow Bluetooth access. |
-| Ubuntu 24.04 x64 | `blud_1.0.0_amd64.deb` | Run `sudo apt install ./blud_1.0.0_amd64.deb`, then launch Blud. |
-| Linux x64 archive | `blud-1.0.0-linux-x64.tar.gz` | Extract and run `bin/blud`. Requires BlueZ, bluetoothctl, glibc 2.39+, and a Vulkan-capable graphics driver. |
+| Windows 11 x64 | `Blud-1.1.0-windows-x64.exe` | Run the portable executable. Minimize it and click the tray icon to return. |
+| macOS on Apple Silicon | `Blud-1.1.0-macos-arm64.zip` | Unzip, move Blud to Applications and allow Bluetooth access. |
+| Ubuntu 24.04 x64 | `blud_1.1.0_amd64.deb` | Run `sudo apt install ./blud_1.1.0_amd64.deb`, then launch Blud. |
+| Linux x64 archive | `blud-1.1.0-linux-x64.tar.gz` | Extract and run `bin/blud`. Requires BlueZ, bluetoothctl, glibc 2.39+, and a Vulkan-capable graphics driver. |
 
 The Windows executable is unsigned. The Mac app has a local ad hoc signature and is not notarized. Your OS may warn or block launch. The release includes SHA-256 checksums.
 
@@ -32,7 +32,20 @@ The Windows executable is unsigned. The Mac app has a local ad hoc signature and
 | realme Buds T200x | Battery, ANC, ambient mode, four EQ presets, dual connection | Live Windows readings verified. Setting writes still need hardware validation. |
 | CMF Buds 2a | Battery, noise control, dual connection, read-only listening mode | Experimental. Protocol tests only. |
 
-Linux and macOS hardware support is experimental. Support is model-specific. Other earbuds are ignored, even from the same brands.
+### Basic support for 24 brands
+
+**Devices → Supported devices** lists the catalog. For [recognized Bluetooth names](src/catalog.rs), Blud shows pairing and connection status, the computer's battery reading if available, and shortcuts to sound and Bluetooth settings.
+
+| Brand | Examples of recognized names |
+| --- | --- |
+| Samsung, Apple, Google, Sony | Galaxy Buds2 Pro, AirPods Pro, Pixel Buds Pro, WF-1000XM5 |
+| Bose, JBL, Jabra, Sennheiser | Bose QuietComfort Earbuds, JBL Tune Flex, Jabra Elite 7, MOMENTUM True Wireless |
+| Soundcore, Beats, OnePlus, OPPO | soundcore Liberty 4, Beats Fit Pro, OnePlus Nord Buds, OPPO Enco |
+| Xiaomi, Redmi, Huawei, Nothing | Xiaomi Buds, Redmi Buds, FreeBuds, Nothing Ear |
+| CMF, realme, Motorola, boAt | CMF Buds, realme Buds, moto buds bass, Airdopes |
+| Noise, TRIGGR, vivo, Skullcandy | Noise Buds, TRIGGR Ultrabuds, vivo TWS, Skullcandy Dime |
+
+Only the two exact models in the first table use vendor commands. All other matches use system information only. Blud never splits an overall reading into invented left and right levels. Windows reads the hands-free device property, Linux uses BlueZ and macOS looks for a main battery level in System Information. A device needs to appear in the OS Bluetooth list with a recognized name. Custom names and some BLE-only devices can be missed. Linux and macOS hardware support is experimental.
 
 The large percentage is the lower of the available earbud readings. A dash means the device has not reported a value. Try opening the case lid to check the case battery. If audio works but Blud gets no reply, close other control apps and refresh. A vendor app on a second device may be holding the Bluetooth control channel.
 

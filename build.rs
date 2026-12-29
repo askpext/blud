@@ -3,6 +3,10 @@ fn main() {
     println!("cargo:rerun-if-changed=assets/blud.ico");
     match std::env::var("CARGO_CFG_TARGET_OS").unwrap().as_str() {
         "windows" => {
+            cc::Build::new()
+                .file("native/battery.c")
+                .compile("blud_power");
+            println!("cargo:rustc-link-lib=setupapi");
             let out =
                 std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("blud.res");
             let mut rc = cc::windows_registry::find(&std::env::var("TARGET").unwrap(), "rc.exe")

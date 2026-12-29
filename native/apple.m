@@ -78,3 +78,41 @@ void blud_close(void *ptr){
         [link.channel closeChannel];
     }
 }
+
+// system_profiler only exposes a single level for some headsets. Match on
+// the address inside the connected section, never the user-editable alias.
+int blud_battery(uint64_t addr){
+    @autoreleasepool{
+        NSTask *task=[NSTask new];
+        task.executableURL=[NSURL fileURLWithPath:@"/usr/sbin/system_profiler"];
+        task.arguments=@[@"SPBluetoothDataType",@"-json",@"-timeout",@"5"];
+        NSPipe *pipe=[NSPipe pipe];
+        task.standardOutput=pipe;
+        if(![task launchAndReturnError:nil])return -1;
+        NSData *data=[pipe.fileHandleForReading readDataToEndOfFile];
+        [task waitUntilExit];
+        if(task.terminationStatus!=0)return -1;
+        NSDictionary *root=[NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+        if(![root isKindOfClass:[NSDictionary class]])return -1;
+        NSString *expected=[NSString stringWithFormat:@"%012llX",(unsigned long long)addr];
+        for(NSDictionary *controller in root[@"SPBluetoothDataType"]){
+            if(![controller isKindOfClass:[NSDictionary class]])continue;
+            for(NSDictionary *entry in controller[@"device_connected"]){
+                if(![entry isKindOfClass:[NSDictionary class]])continue;
+                for(NSDictionary *d in entry.allValues){
+                    if(![d isKindOfClass:[NSDictionary class]])continue;
+                    NSString *raw=d[@"device_address"];
+                    if(![raw isKindOfClass:[NSString class]])continue;
+                    NSString *key=[[raw.uppercaseString stringByReplacingOccurrencesOfString:@":" withString:@""] stringByReplacingOccurrencesOfString:@"-" withString:@""];
+                    if(![key isEqualToString:expected])continue;
+                    NSString *text=[d[@"device_batteryLevelMain"] description];
+                    if(!text)continue;
+                    NSScanner *scanner=[NSScanner scannerWithString:text];
+                    int level=-1;
+                    if([scanner scanInt:&level] && level>=0 && level<=100)return level;
+                }
+            }
+        }
+        return -1;
+    }
+}

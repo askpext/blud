@@ -3,17 +3,19 @@ use std::io::{self, Read};
 pub enum Model {
     Realme,
     Cmf,
+    Basic(&'static str),
 }
 impl Model {
     pub fn detect(name: &str) -> Option<Self> {
         match name.trim().to_ascii_lowercase().as_str() {
             "realme buds t200x" => Some(Self::Realme),
             "cmf buds 2a" => Some(Self::Cmf),
-            _ => None,
+            _ => crate::catalog::brand(name).map(Self::Basic),
         }
     }
     pub fn services(self) -> &'static [u128] {
         match self {
+            Self::Basic(_) => &[],
             Self::Realme => &[
                 0x0000079ad10211e19b2300025b00a5a5,
                 0x00001107d10211e19b2300025b00a5a5,
@@ -66,6 +68,7 @@ impl Model {
         let n = data.len() as u8;
         assert!(data.len() < 121);
         let mut out = match self {
+            Self::Basic(_) => return vec![],
             Self::Realme => vec![0xaa, 7 + n, 0, 0, lo, hi, seq, n, 0],
             Self::Cmf => vec![0x55, 0x60, 1, lo, hi, n, 0, seq],
         };
@@ -77,6 +80,7 @@ impl Model {
     }
     pub fn queries(self) -> Vec<(u16, &'static [u8])> {
         match self {
+            Self::Basic(_) => vec![],
             Self::Realme => vec![
                 (0x100, &[]),
                 (0x106, &[]),
@@ -232,7 +236,10 @@ mod tests {
         m.update(&mut s, 0x810c, &[0, 1, 1, 2]);
         assert_eq!(s.noise, Some(2));
         assert_eq!(m.write(Change::Noise(1), &s).unwrap().1, [1, 1, 8]);
-        assert_eq!(Model::detect("realme Buds T200"), None);
+        assert_eq!(
+            Model::detect("realme Buds T200"),
+            Some(Model::Basic("realme"))
+        );
     }
 }
 #[cfg(test)]
@@ -263,5 +270,27 @@ mod controls {
         let mut corrupt = m.frame(0xc007, 1, &[1, 2, 60]);
         corrupt[10] ^= 1;
         assert!(m.read(&mut &corrupt[..]).is_err());
+    }
+}
+
+#[test]
+
+fn basic_devices_never_get_vendor_commands() {
+    use crate::protocol::{Change, Model, State};
+    let known = State {
+        noise: Some(0),
+        dual: Some(true),
+        eq: Some(2),
+        ..State::default()
+    };
+    for &(brand, aliases) in crate::catalog::BRANDS {
+        for alias in aliases {
+            let m = Model::detect(alias).unwrap();
+            assert_eq!(m, Model::Basic(brand));
+            assert!(m.services().is_empty() && m.queries().is_empty());
+            for c in [Change::Dual(false), Change::Eq(0), Change::Noise(1)] {
+                assert!(m.write(c, &known).is_none());
+            }
+        }
     }
 }

@@ -80,3 +80,48 @@ fn paired_devices() {
     assert_eq!(d[0].addr, 0x010203040506);
     assert!(d[0].connected);
 }
+pub fn battery(addr: u64) -> Option<u8> {
+    let mac = addr.to_be_bytes()[2..]
+        .iter()
+        .map(|b| format!("{b:02X}"))
+        .collect::<Vec<_>>()
+        .join(":");
+    let out = Command::new("bluetoothctl")
+        .args(["info", &mac])
+        .env("LC_ALL", "C")
+        .output()
+        .ok()?;
+    parse_level(&String::from_utf8_lossy(&out.stdout))
+}
+fn parse_level(info: &str) -> Option<u8> {
+    let value = info
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("Battery Percentage:"))?
+        .split_whitespace()
+        .next()?;
+    let n = if let Some(hex) = value.strip_prefix("0x") {
+        u8::from_str_radix(hex, 16).ok()?
+    } else {
+        value.trim_end_matches('%').parse().ok()?
+    };
+    (n <= 100).then_some(n)
+}
+#[test]
+fn battery_formats() {
+    assert_eq!(parse_level("  Battery Percentage: 0x4b (75)"), Some(75));
+    assert_eq!(parse_level("Battery Percentage: 0xff"), None);
+    assert_eq!(parse_level("Battery Percentage: 0%"), Some(0));
+}
+pub fn sound_settings() {
+    if Command::new("gnome-control-center")
+        .arg("sound")
+        .spawn()
+        .is_err()
+        && Command::new("systemsettings")
+            .arg("kcm_pulseaudio")
+            .spawn()
+            .is_err()
+    {
+        let _ = Command::new("pavucontrol").spawn();
+    }
+}

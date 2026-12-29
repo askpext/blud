@@ -23,6 +23,7 @@ pub struct View {
     pub devices: Vec<Device>,
     pub active: Option<Device>,
     pub state: State,
+    pub level: Option<u8>,
     pub message: String,
 }
 struct Link {
@@ -91,7 +92,8 @@ pub fn start() -> (Sender<Request>, Receiver<View>) {
         let mut view = View::default();
         let mut request = Request::Refresh;
         loop {
-            let devices = list();
+            let mut devices = list();
+            devices.sort_by_key(|d| (!d.connected, matches!(d.model, Model::Basic(_))));
             if let Request::Select(id) = request {
                 selected = Some(id)
             }
@@ -104,12 +106,16 @@ pub fn start() -> (Sender<Request>, Receiver<View>) {
                 link = None;
                 view.state = State::default()
             }
+            view.level = None;
             view.devices = devices;
             view.active = active.clone();
             view.message = "Pair supported earbuds in Bluetooth settings".into();
             if let Some(d) = active {
                 if !d.connected {
                     view.message = "Connect in Bluetooth settings".into();
+                } else if matches!(d.model, Model::Basic(_)) {
+                    view.level = crate::platform::battery(d.addr);
+                    view.message = "Connected · System battery".into();
                 } else {
                     let mut change = None;
                     if let Some(session) = link.as_mut() {
@@ -158,7 +164,10 @@ pub fn start() -> (Sender<Request>, Receiver<View>) {
                                 "Change not confirmed · refresh"
                             }
                         }
-                        None => "No reply · close other earbud apps and retry",
+                        None => {
+                            view.level = crate::platform::battery(d.addr);
+                            "No control link · close other earbud apps and retry"
+                        }
                     }
                     .into();
                 }
@@ -166,12 +175,22 @@ pub fn start() -> (Sender<Request>, Receiver<View>) {
             if out.send(view.clone()).is_err() {
                 break;
             }
-            request =
-                match rx.recv_timeout(Duration::from_secs(if link.is_some() { 25 } else { 6 })) {
-                    Ok(r) => r,
-                    Err(RecvTimeoutError::Timeout) => Request::Refresh,
-                    Err(_) => break,
-                }
+            request = match rx.recv_timeout(Duration::from_secs(
+                if link.is_some()
+                    || view
+                        .active
+                        .as_ref()
+                        .is_some_and(|d| d.connected && matches!(d.model, Model::Basic(_)))
+                {
+                    25
+                } else {
+                    6
+                },
+            )) {
+                Ok(r) => r,
+                Err(RecvTimeoutError::Timeout) => Request::Refresh,
+                Err(_) => break,
+            }
         }
         drop(link);
         crate::platform::shutdown();
