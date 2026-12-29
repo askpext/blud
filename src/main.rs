@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 mod protocol;
 mod radio;
+mod tray;
 use gpui::{prelude::*, *};
 use gpui_platform::application;
 use protocol::{Change, Model};
@@ -84,6 +85,9 @@ impl Blud {
                 if let Some(v) = rx.try_iter().last() {
                     if this
                         .update(cx, |s, cx| {
+                            if s.view.active != v.active || v.state.eq.is_none() {
+                                s.eq_open = false;
+                            }
                             s.view = v;
                             s.busy = false;
                             cx.notify()
@@ -199,7 +203,7 @@ impl Render for Blud {
             .w_full()
             .h(px(300.))
             .flex_none()
-            .child(img(self.lake.clone()).w_full().h_full())
+            .child(img(self.lake.clone()).w_full().h_full().rounded(px(22.)))
             .child(
                 div()
                     .absolute()
@@ -242,7 +246,7 @@ impl Render for Blud {
             );
         }
         let mut modes = row().gap_1().p(px(4.)).bg(rgb(TILE)).rounded_lg().w_full();
-        for (i, name) in ["Off", "Cancel", "Ambient"].iter().enumerate() {
+        for (i, name) in ["Off", "ANC", "Ambient"].iter().enumerate() {
             let i = i as u8;
             let active = state.noise == Some(i);
             modes = modes.child(
@@ -262,19 +266,13 @@ impl Render for Blud {
                     .when(state.noise.is_none(), |el| el.opacity(0.48)),
             );
         }
-        let presets = if v.active.as_ref().is_some_and(|d| d.model == Model::Cmf) {
-            ["Preset 1", "Preset 2", "Preset 3", "Preset 4"]
-        } else {
-            ["Nature Balance", "Bass Boost", "Clear Vocals", "Clear Bass"]
+        let presets = ["Nature Balance", "Bass Boost", "Clear Vocals", "Clear Bass"];
+        let editable = v.active.as_ref().is_some_and(|d|d.model==Model::Realme) && state.eq.is_some();
+        let eq = match state.eq {
+            Some(id) if editable => format!("{}  ›",presets.get(id as usize).copied().unwrap_or("Other preset")),
+            Some(id) => format!("Mode {id}"),
+            None => "—".to_string(),
         };
-        let eq = state
-            .eq
-            .and_then(|i| presets.get(i as usize).copied())
-            .unwrap_or(if state.eq.is_some() {
-                "Other preset"
-            } else {
-                "â€”"
-            });
         let eqrow = row()
             .w_full()
             .h(px(49.))
@@ -282,7 +280,7 @@ impl Render for Blud {
             .child(label("Equalizer", 15., FOAM))
             .child(label(format!("{eq}  â€º"), 15., MINT))
             .id("eq")
-            .when(state.eq.is_some(), |el| {
+            .when(editable, |el| {
                 el.cursor_pointer().on_click(cx.listener(|s, _, _, cx| {
                     s.eq_open = !s.eq_open;
                     s.menu = false;
@@ -397,7 +395,7 @@ impl Render for Blud {
                 ),
             );
         }
-        if self.eq_open {
+        if self.eq_open && editable {
             let mut menu = div()
                 .absolute()
                 .bottom(px(102.))
@@ -425,6 +423,7 @@ impl Render for Blud {
     }
 }
 fn main() {
+    let _tray = tray::Tray::new();
     application().run(|cx: &mut App| {
         let bounds = Bounds::centered(None, size(px(464.), px(612.)), cx);
         cx.open_window(
