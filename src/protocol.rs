@@ -30,7 +30,6 @@ pub struct State {
     pub noise: Option<u8>,
     pub eq: Option<u8>,
     pub dual: Option<bool>,
-
 }
 #[derive(Clone, Copy, Debug)]
 pub enum Change {
@@ -190,7 +189,6 @@ impl Model {
             }
             (Self::Realme, 0x810f, [0, v, ..]) | (Self::Cmf, 0xc050, [v, ..]) => {
                 s.eq = Some(*v);
-
             }
             (Self::Realme, 0x810d, [0, 1, 17, v]) | (Self::Cmf, 0xc027, [v, ..]) if *v <= 1 => {
                 s.dual = Some(*v == 1)
@@ -238,26 +236,32 @@ mod tests {
     }
 }
 #[cfg(test)]
-mod controls{
-use super::*;
-#[test]
-fn realme_settings_are_confirmed_by_device(){
-let m=Model::Realme;let mut s=State::default();
-m.update(&mut s,0x810d,&[0,1,17,1]);m.update(&mut s,0x810f,&[0,3]);
-assert!(Change::Dual(true).confirmed(&s));
-assert!(!Change::Eq(0).confirmed(&s));
-assert_eq!(m.write(Change::Eq(0),&s),Some((0x406,vec![0])));
-assert_eq!(m.write(Change::Dual(false),&s),Some((0x403,vec![17,0])));
-m.update(&mut s,0x810f,&[0,0]);assert!(Change::Eq(0).confirmed(&s));
-}
-#[test]
-fn cmf_keeps_its_own_modes(){
-let m=Model::Cmf;let mut s=State::default();
-m.update(&mut s,0xc050,&[1]);m.update(&mut s,0xc01e,&[1,7,0]);
-assert!(m.write(Change::Eq(0),&s).is_none());
-assert!(Change::Noise(2).confirmed(&s));
-assert_eq!(m.write(Change::Noise(0),&s),Some((0xf00f,vec![1,5,0])));
-let mut corrupt=m.frame(0xc007,1,&[1,2,60]);corrupt[10]^=1;
-assert!(m.read(&mut &corrupt[..]).is_err());
-}
+mod controls {
+    use super::*;
+    #[test]
+    fn realme_settings_are_confirmed_by_device() {
+        let m = Model::Realme;
+        let mut s = State::default();
+        m.update(&mut s, 0x810d, &[0, 1, 17, 1]);
+        m.update(&mut s, 0x810f, &[0, 3]);
+        assert!(Change::Dual(true).confirmed(&s));
+        assert!(!Change::Eq(0).confirmed(&s));
+        assert_eq!(m.write(Change::Eq(0), &s), Some((0x406, vec![0])));
+        assert_eq!(m.write(Change::Dual(false), &s), Some((0x403, vec![17, 0])));
+        m.update(&mut s, 0x810f, &[0, 0]);
+        assert!(Change::Eq(0).confirmed(&s));
+    }
+    #[test]
+    fn cmf_keeps_its_own_modes() {
+        let m = Model::Cmf;
+        let mut s = State::default();
+        m.update(&mut s, 0xc050, &[1]);
+        m.update(&mut s, 0xc01e, &[1, 7, 0]);
+        assert!(m.write(Change::Eq(0), &s).is_none());
+        assert!(Change::Noise(2).confirmed(&s));
+        assert_eq!(m.write(Change::Noise(0), &s), Some((0xf00f, vec![1, 5, 0])));
+        let mut corrupt = m.frame(0xc007, 1, &[1, 2, 60]);
+        corrupt[10] ^= 1;
+        assert!(m.read(&mut &corrupt[..]).is_err());
+    }
 }

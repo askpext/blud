@@ -267,18 +267,22 @@ impl Render for Blud {
             );
         }
         let presets = ["Nature Balance", "Bass Boost", "Clear Vocals", "Clear Bass"];
-        let editable = v.active.as_ref().is_some_and(|d|d.model==Model::Realme) && state.eq.is_some();
+        let editable =
+            v.active.as_ref().is_some_and(|d| d.model == Model::Realme) && state.eq.is_some();
         let eq = match state.eq {
-            Some(id) if editable => format!("{}  ›",presets.get(id as usize).copied().unwrap_or("Other preset")),
+            Some(id) if editable => format!(
+                "{}  â€º",
+                presets.get(id as usize).copied().unwrap_or("Other preset")
+            ),
             Some(id) => format!("Mode {id}"),
-            None => "—".to_string(),
+            None => "â€”".to_string(),
         };
         let eqrow = row()
             .w_full()
             .h(px(49.))
             .justify_between()
             .child(label("Equalizer", 15., FOAM))
-            .child(label(format!("{eq}  â€º"), 15., MINT))
+            .child(label(eq, 15., MINT))
             .id("eq")
             .when(editable, |el| {
                 el.cursor_pointer().on_click(cx.listener(|s, _, _, cx| {
