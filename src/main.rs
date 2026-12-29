@@ -1,23 +1,452 @@
 #![windows_subsystem = "windows"]
+mod protocol;
+mod radio;
 use gpui::{prelude::*, *};
 use gpui_platform::application;
+use protocol::{Change, Model};
+use radio::{Request, View};
+use std::{
+    sync::{Arc, mpsc::Sender},
+    time::Duration,
+};
+const PAPER: u32 = 0xf5ebcd;
+const INK: u32 = 0x0c3142;
+const FOAM: u32 = 0xfff4cf;
+const MINT: u32 = 0x88d4d5;
+const TILE: u32 = 0x19495b;
 
-struct Blud;
+struct Blud {
+    lake: Arc<Image>,
+    view: View,
+    tx: Sender<Request>,
+    busy: bool,
+    menu: bool,
+    eq_open: bool,
+}
+
+fn row() -> Div {
+    div().flex().items_center()
+}
+fn label(s: impl Into<SharedString>, n: f32, c: u32) -> Div {
+    div().text_size(px(n)).text_color(rgb(c)).child(s.into())
+}
+fn number(value: Option<u8>) -> Div {
+    let digits = [
+        [14, 17, 19, 21, 25, 17, 14],
+        [4, 12, 4, 4, 4, 4, 14],
+        [14, 17, 1, 2, 4, 8, 31],
+        [30, 1, 1, 14, 1, 1, 30],
+        [2, 6, 10, 18, 31, 2, 2],
+        [31, 16, 16, 30, 1, 1, 30],
+        [14, 16, 16, 30, 17, 17, 14],
+        [31, 1, 2, 4, 8, 8, 8],
+        [14, 17, 17, 14, 17, 17, 14],
+        [14, 17, 17, 15, 1, 1, 14],
+        [0, 0, 0, 31, 0, 0, 0],
+        [17, 18, 2, 4, 8, 9, 17],
+    ];
+    let mut glyphs: Vec<usize> = value
+        .map(|v| v.to_string().bytes().map(|b| (b - 48) as usize).collect())
+        .unwrap_or(vec![10, 10]);
+    glyphs.push(11);
+    let mut result = row().gap(px(5.)).items_start();
+    for i in glyphs {
+        let s = if i == 11 { 3. } else { 6. };
+        let mut glyph = div().relative().w(px(5. * s)).h(px(7. * s + 3.));
+        for (offset, color) in [(3., INK), (0., FOAM)] {
+            for (y, bits) in digits[i].iter().enumerate() {
+                for x in 0..5 {
+                    if bits & (16 >> x) != 0 {
+                        glyph = glyph.child(
+                            div()
+                                .absolute()
+                                .top(px(y as f32 * s + offset))
+                                .left(px(x as f32 * s + offset))
+                                .size(px(s))
+                                .bg(rgb(color)),
+                        )
+                    }
+                }
+            }
+        }
+        result = result.child(glyph);
+    }
+    result
+}
+impl Blud {
+    fn new(cx: &mut Context<Self>) -> Self {
+        let (tx, rx) = radio::start();
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(Duration::from_millis(200))
+                    .await;
+                if let Some(v) = rx.try_iter().last() {
+                    if this
+                        .update(cx, |s, cx| {
+                            s.view = v;
+                            s.busy = false;
+                            cx.notify()
+                        })
+                        .is_err()
+                    {
+                        break;
+                    }
+                } else if this.upgrade().is_none() {
+                    break;
+                }
+            }
+        })
+        .detach();
+        Self {
+            lake: Arc::new(Image::from_bytes(
+                ImageFormat::Png,
+                include_bytes!("../assets/lake.png").to_vec(),
+            )),
+            view: View {
+                message: "Looking for earbuds…".into(),
+                ..Default::default()
+            },
+            tx,
+            busy: false,
+            menu: false,
+            eq_open: false,
+        }
+    }
+    fn send(&mut self, req: Request, cx: &mut Context<Self>) {
+        if !self.busy && self.tx.send(req).is_ok() {
+            self.busy = true;
+            self.eq_open = false;
+            self.menu = false;
+            cx.notify()
+        }
+    }
+    fn change(&mut self, c: Change, cx: &mut Context<Self>) {
+        if let Some(d) = &self.view.active {
+            self.send(Request::Set(d.addr, c), cx)
+        }
+    }
+}
 impl Render for Blud {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().bg(rgb(0x123747)).text_color(rgb(0xfff7db)).child("blud")
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let v = &self.view;
+        let state = &v.state;
+        let title = v
+            .active
+            .as_ref()
+            .map(|d| d.name.clone())
+            .unwrap_or("Your earbuds".into());
+        let status = if self.busy { "Syncing…" } else { &v.message };
+        let main = state.battery[..2].iter().flatten().min().copied();
+        let mut logo = row().gap(px(3.));
+        for h in [8., 16., 23., 12., 18., 8.] {
+            logo = logo.child(div().w(px(3.)).h(px(h)).bg(rgb(INK)))
+        }
+        let top = row()
+            .justify_between()
+            .w_full()
+            .h(px(48.))
+            .px(px(4.))
+            .child(
+                row()
+                    .flex_1()
+                    .gap_2()
+                    .child(logo)
+                    .child(label("blud", 23., INK).font_weight(FontWeight::BOLD))
+                    .on_mouse_down(MouseButton::Left, |_, w, _| w.start_window_move()),
+            )
+            .child(
+                row()
+                    .gap_2()
+                    .child(
+                        label("Devices", 14., INK)
+                            .id("devices")
+                            .px_2()
+                            .py_1()
+                            .rounded_md()
+                            .cursor_pointer()
+                            .hover(|s| s.bg(rgb(0xe2d7b6)))
+                            .on_click(cx.listener(|s, _, _, cx| {
+                                s.menu = !s.menu;
+                                s.eq_open = false;
+                                cx.notify()
+                            })),
+                    )
+                    .child(
+                        label("↻", 21., INK)
+                            .id("refresh")
+                            .px_2()
+                            .cursor_pointer()
+                            .on_click(cx.listener(|s, _, _, cx| s.send(Request::Refresh, cx))),
+                    )
+                    .child(
+                        label("−", 20., INK)
+                            .id("min")
+                            .px_2()
+                            .cursor_pointer()
+                            .on_click(|_, w, _| w.minimize_window()),
+                    )
+                    .child(
+                        label("×", 21., INK)
+                            .id("quit")
+                            .px_2()
+                            .cursor_pointer()
+                            .on_click(|_, w, _| w.remove_window()),
+                    ),
+            );
+        let hero = div()
+            .relative()
+            .w_full()
+            .h(px(300.))
+            .flex_none()
+            .child(img(self.lake.clone()).w_full().h_full())
+            .child(
+                div()
+                    .absolute()
+                    .left(px(20.))
+                    .top(px(20.))
+                    .child(label(title, 20., FOAM).font_weight(FontWeight::SEMIBOLD))
+                    .child(label(status.to_owned(), 13., 0xffffff).max_w(px(236.))),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .right(px(21.))
+                    .top(px(22.))
+                    .child(number(main)),
+            );
+        let mut cells = row().w_full().justify_between().px(px(24.)).h(px(56.));
+        for (i, name) in ["Left", "Right", "Case"].iter().enumerate() {
+            let value = state.battery[i]
+                .map(|x| format!("{}{}%", if state.charging[i] { "+" } else { "" }, x))
+                .unwrap_or("—".into());
+            let mut bars = row().gap(px(2.));
+            for j in 0..5 {
+                bars = bars.child(
+                    div()
+                        .bg(rgb(if state.battery[i].unwrap_or(0) > j * 20 {
+                            MINT
+                        } else {
+                            0x34596a
+                        }))
+                        .w(px(4.))
+                        .h(px(11.)),
+                )
+            }
+            cells = cells.child(
+                row()
+                    .gap_2()
+                    .child(bars)
+                    .child(label(*name, 13., MINT))
+                    .child(label(value, 14., FOAM).font_weight(FontWeight::SEMIBOLD)),
+            );
+        }
+        let mut modes = row().gap_1().p(px(4.)).bg(rgb(TILE)).rounded_lg().w_full();
+        for (i, name) in ["Off", "Cancel", "Ambient"].iter().enumerate() {
+            let i = i as u8;
+            let active = state.noise == Some(i);
+            modes = modes.child(
+                row()
+                    .flex_1()
+                    .justify_center()
+                    .h(px(34.))
+                    .rounded_md()
+                    .bg(rgb(if active { FOAM } else { TILE }))
+                    .child(label(*name, 14., if active { INK } else { FOAM }))
+                    .id(("mode", i as usize))
+                    .when(state.noise.is_some(), |el| {
+                        el.cursor_pointer().on_click(
+                            cx.listener(move |s, _, _, cx| s.change(Change::Noise(i), cx)),
+                        )
+                    })
+                    .when(state.noise.is_none(), |el| el.opacity(0.48)),
+            );
+        }
+        let presets = if v.active.as_ref().is_some_and(|d| d.model == Model::Cmf) {
+            ["Preset 1", "Preset 2", "Preset 3", "Preset 4"]
+        } else {
+            ["Nature Balance", "Bass Boost", "Clear Vocals", "Clear Bass"]
+        };
+        let eq = state
+            .eq
+            .and_then(|i| presets.get(i as usize).copied())
+            .unwrap_or(if state.eq.is_some() {
+                "Other preset"
+            } else {
+                "—"
+            });
+        let eqrow = row()
+            .w_full()
+            .h(px(49.))
+            .justify_between()
+            .child(label("Equalizer", 15., FOAM))
+            .child(label(format!("{eq}  ›"), 15., MINT))
+            .id("eq")
+            .when(state.eq.is_some(), |el| {
+                el.cursor_pointer().on_click(cx.listener(|s, _, _, cx| {
+                    s.eq_open = !s.eq_open;
+                    s.menu = false;
+                    cx.notify()
+                }))
+            });
+        let toggle = row()
+            .w(px(45.))
+            .h(px(24.))
+            .p(px(3.))
+            .rounded_full()
+            .bg(rgb(if state.dual == Some(true) { MINT } else { TILE }))
+            .when(state.dual == Some(true), |el| el.justify_end())
+            .child(
+                div()
+                    .size(px(18.))
+                    .rounded_full()
+                    .bg(rgb(if state.dual == Some(true) { INK } else { PAPER })),
+            );
+        let dual = row()
+            .w_full()
+            .h(px(47.))
+            .justify_between()
+            .border_t_1()
+            .border_color(rgb(TILE))
+            .child(label("Dual connection", 15., FOAM))
+            .child(
+                row()
+                    .gap_2()
+                    .child(label(
+                        match state.dual {
+                            Some(true) => "On",
+                            Some(false) => "Off",
+                            None => "—",
+                        },
+                        14.,
+                        MINT,
+                    ))
+                    .child(toggle),
+            )
+            .id("dual")
+            .when_some(state.dual, |el, b| {
+                el.cursor_pointer()
+                    .on_click(cx.listener(move |s, _, _, cx| s.change(Change::Dual(!b), cx)))
+            });
+        let panel = div()
+            .px(px(22.))
+            .child(label("Noise control", 15., FOAM).mb_2())
+            .child(modes)
+            .child(eqrow)
+            .child(dual);
+        let mut shell = div()
+            .relative()
+            .size_full()
+            .font_family("Segoe UI")
+            .bg(rgb(PAPER))
+            .px(px(16.))
+            .pb(px(16.))
+            .child(top)
+            .child(
+                div()
+                    .rounded(px(22.))
+                    .overflow_hidden()
+                    .bg(rgb(INK))
+                    .w_full()
+                    .h(px(548.))
+                    .child(hero)
+                    .child(cells)
+                    .child(panel),
+            );
+        if self.menu {
+            let mut menu = div()
+                .absolute()
+                .top(px(48.))
+                .right(px(16.))
+                .bg(rgb(FOAM))
+                .p_2()
+                .rounded_lg()
+                .shadow_lg();
+            for (i, d) in v.devices.iter().enumerate() {
+                let addr = d.addr;
+                menu = menu.child(
+                    label(
+                        format!(
+                            "{}   ·   {}",
+                            d.name,
+                            if d.connected { "Connected" } else { "Paired" }
+                        ),
+                        15.,
+                        INK,
+                    )
+                    .p_2()
+                    .id(("device", i))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(rgb(MINT)))
+                    .on_click(cx.listener(move |s, _, _, cx| s.send(Request::Select(addr), cx))),
+                );
+            }
+            shell = shell.child(
+                menu.child(
+                    label("Open Bluetooth settings  ↗", 14., 0x176382)
+                        .p_2()
+                        .id("settings")
+                        .cursor_pointer()
+                        .on_click(cx.listener(|s, _, _, cx| {
+                            let _ = std::process::Command::new("explorer.exe")
+                                .arg("ms-settings:bluetooth")
+                                .spawn();
+                            s.menu = false;
+                            cx.notify()
+                        })),
+                ),
+            );
+        }
+        if self.eq_open {
+            let mut menu = div()
+                .absolute()
+                .bottom(px(102.))
+                .right(px(34.))
+                .bg(rgb(FOAM))
+                .p_2()
+                .rounded_lg()
+                .shadow_lg();
+            for (i, p) in presets.iter().enumerate() {
+                menu = menu.child(
+                    label(*p, 15., INK)
+                        .p_2()
+                        .w(px(150.))
+                        .id(("preset", i))
+                        .cursor_pointer()
+                        .hover(|s| s.bg(rgb(MINT)))
+                        .on_click(
+                            cx.listener(move |s, _, _, cx| s.change(Change::Eq(i as u8), cx)),
+                        ),
+                )
+            }
+            shell = shell.child(menu)
+        }
+        shell
     }
 }
 fn main() {
     application().run(|cx: &mut App| {
-        let bounds = Bounds::centered(None, size(px(460.), px(648.)), cx);
-        cx.open_window(WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            is_resizable: false,
-            titlebar: Some(TitlebarOptions { title: Some("blud".into()), ..Default::default() }),
-            ..Default::default()
-        }, |_,cx| cx.new(|_| Blud)).unwrap();
-        cx.on_window_closed(|cx| { if cx.windows().is_empty(){cx.quit()} }).detach();
+        let bounds = Bounds::centered(None, size(px(464.), px(612.)), cx);
+        cx.open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                is_resizable: false,
+                titlebar: Some(TitlebarOptions {
+                    title: Some("blud".into()),
+                    appears_transparent: true,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            |_, cx| cx.new(Blud::new),
+        )
+        .detach_and_log_err(cx);
+        cx.on_window_closed(|cx, _| {
+            if cx.windows().is_empty() {
+                cx.quit()
+            }
+        })
+        .detach();
         cx.activate(true);
     });
 }
