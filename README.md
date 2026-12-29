@@ -1,77 +1,50 @@
-<p align="center"><img src="assets/blud.png" width="84" alt="Blud icon"></p>
+<p align="center"><img src="assets/blud.png" width="72" alt=""></p>
+<h1 align="center">Blud</h1>
+<p align="center">Check your earbuds’ battery and change supported settings right from your computer.<br>No phone app or account needed.</p>
 
-<h1 align="center">blud</h1>
-<p align="center">One desktop app for your earbuds.</p>
-<p align="center"><a href="https://github.com/askpext/blud/releases/latest">Download Blud</a> · <a href="#supported-earbuds">Supported earbuds</a> · <a href="#build-from-source">Build from source</a></p>
+<p align="center">
+  <strong><a href="https://github.com/askpext/blud/releases/download/v1.1.0/Blud-1.1.0-windows-x64.exe">Download for Windows</a></strong> ·
+  <strong><a href="https://github.com/askpext/blud/releases/download/v1.1.0/Blud-1.1.0-macos-arm64.zip">Download for Mac</a></strong> ·
+  <strong><a href="https://github.com/askpext/blud/releases/download/v1.1.0/blud_1.1.0_amd64.deb">Download for Ubuntu</a></strong> ·
+  <a href="https://github.com/askpext/blud/releases/download/v1.1.0/blud-1.1.0-linux-x64.tar.gz">Other Linux</a>
+</p>
 
-<p align="center"><img src="assets/lake.png" width="540" alt="Pixel art from Blud showing a mountain lake and cabin"></p>
+<p align="center"><img src="assets/dashboard.png" width="360" alt="Blud showing connected realme Buds T200x, both earbuds at 100%, Ambient mode, Clear Bass and dual connection on."></p>
 
-Check battery levels, switch noise control, and manage dual connection from a single window. Blud talks directly to paired earbuds over Bluetooth. No account, cloud service, or vendor app is required for the supported controls.
+## Get started
 
-## Install
+1. **Connect your earbuds** in your computer’s Bluetooth settings. Keep their original Bluetooth name so Blud can recognize them.
+2. **Open your download** using the instructions below.
+3. **Choose your pair** under **Devices**. Blud refreshes automatically. Click **↻** to check now.
 
-Choose a package from [GitHub Releases](https://github.com/askpext/blud/releases/latest).
+| Your computer | What to do after downloading |
+| --- | --- |
+| Windows 11 (x64) | Double-click the downloaded file. No installation needed. If you minimize Blud, click its icon near the clock to bring it back. |
+| Mac with Apple silicon (M series) | Unzip the file, drag Blud to Applications and open it. Allow Bluetooth access when asked. |
+| Ubuntu 24.04 (x64) | Open the downloaded `.deb` with App Center, click **Install**, then look for Blud in your apps. |
+| Other Linux (x64) | Extract the archive and run `bin/blud`. [Check system requirements](ENGINEERING.md#build-from-source). |
 
-| Platform | Package | How to run |
-| --- | --- | --- |
-| Windows 11 x64 | `Blud-1.1.0-windows-x64.exe` | Run the portable executable. Minimize it and click the tray icon to return. |
-| macOS on Apple Silicon | `Blud-1.1.0-macos-arm64.zip` | Unzip, move Blud to Applications and allow Bluetooth access. |
-| Ubuntu 24.04 x64 | `blud_1.1.0_amd64.deb` | Run `sudo apt install ./blud_1.1.0_amd64.deb`, then launch Blud. |
-| Linux x64 archive | `blud-1.1.0-linux-x64.tar.gz` | Extract and run `bin/blud`. Requires BlueZ, bluetoothctl, glibc 2.39+, and a Vulkan-capable graphics driver. |
-
-The Windows executable is unsigned. The Mac app has a local ad hoc signature and is not notarized. Your OS may warn or block launch. The release includes SHA-256 checksums.
-
-1. Pair and connect your earbuds in system Bluetooth settings. Keep the original device name.
-2. Open Blud. Use **Devices** to switch between supported pairs. The app also checks periodically for connections.
-3. Choose a setting. Blud queries the buds again before displaying the result. Use the refresh arrow to check sooner.
+Windows or macOS may warn you or block the app. The Windows download is unsigned and the Mac app hasn’t been notarized. [Release notes and checksums](https://github.com/askpext/blud/releases/tag/v1.1.0)
 
 ## Supported earbuds
 
-| Model | Controls | Verification |
-| --- | --- | --- |
-| realme Buds T200x | Battery, ANC, ambient mode, four EQ presets, dual connection | Live Windows readings verified. Setting writes still need hardware validation. |
-| CMF Buds 2a | Battery, noise control, dual connection, read-only listening mode | Experimental. Protocol tests only. |
+Open **Devices → Supported devices** to browse models from **24 brands**. Most show connection status and battery level when your computer provides it. A dash means the reading is unavailable.
 
-### Basic support for 24 brands
+Two models have extra controls like the ones in the screenshot.
 
-**Devices → Supported devices** lists the catalog. For [recognized Bluetooth names](src/catalog.rs), Blud shows pairing and connection status, the computer's battery reading if available, and shortcuts to sound and Bluetooth settings.
+- **realme Buds T200x** — noise cancellation, ambient mode, equalizer presets and dual connection. We’ve verified live readings on Windows. Settings changes still need testing.
+- **CMF Buds 2a** — experimental noise control and dual connection. You can also see the listening mode.
 
-| Brand | Examples of recognized names |
-| --- | --- |
-| Samsung, Apple, Google, Sony | Galaxy Buds2 Pro, AirPods Pro, Pixel Buds Pro, WF-1000XM5 |
-| Bose, JBL, Jabra, Sennheiser | Bose QuietComfort Earbuds, JBL Tune Flex, Jabra Elite 7, MOMENTUM True Wireless |
-| Soundcore, Beats, OnePlus, OPPO | soundcore Liberty 4, Beats Fit Pro, OnePlus Nord Buds, OPPO Enco |
-| Xiaomi, Redmi, Huawei, Nothing | Xiaomi Buds, Redmi Buds, FreeBuds, Nothing Ear |
-| CMF, realme, Motorola, boAt | CMF Buds, realme Buds, moto buds bass, Airdopes |
-| Noise, TRIGGR, vivo, Skullcandy | Noise Buds, TRIGGR Ultrabuds, vivo TWS, Skullcandy Dime |
-
-Only the two exact models in the first table use vendor commands. All other matches use system information only. Blud never splits an overall reading into invented left and right levels. Windows reads the hands-free device property, Linux uses BlueZ and macOS looks for a main battery level in System Information. A device needs to appear in the OS Bluetooth list with a recognized name. Custom names and some BLE-only devices can be missed. Linux and macOS hardware support is experimental.
-
-The large percentage is the lower of the available earbud readings. A dash means the device has not reported a value. Try opening the case lid to check the case battery. If audio works but Blud gets no reply, close other control apps and refresh. A vendor app on a second device may be holding the Bluetooth control channel.
+Mac and Linux support is experimental. [See which earbuds we recognize](ENGINEERING.md#hardware-coverage)
 
 ## Not connecting?
 
-Select your pair under **Devices**, then click **Not connecting?**. If the pair never appears, choose **My earbuds aren't listed**. Blud prepares an editable GitHub report with the model or family, shared vendor and product IDs, firmware when readable, connection state, OS and Blud version.
+Close any other earbud control apps and click **↻**. If that doesn’t help, click **Not connecting?** in Blud. If your pair is missing, choose **My earbuds aren't listed**.
 
-Review it first. The Bluetooth name is optional because it can contain a personal name. The report excludes Bluetooth addresses, serial number fields, raw packets and the rest of your device list. **Open GitHub issue** sends the preview fields to GitHub in a browser URL, which can appear in browser history. Sign in if needed, add any missing model details and select **Create issue** to post publicly.
+Blud fills in the details it can read. Review them, click **Open GitHub issue**, add anything missing and select **Create issue**. You’ll need a GitHub account to post. Reports are public, so leave out personal names and serial numbers.
 
-Our target is to add catalog recognition within 12 hours of a useful report. Full controls may require protocol documentation and a volunteer with the device. Firmware usually cannot be read if the control link fails.
+We aim to list new models within **12 hours** of receiving enough details. Adding controls can take longer.
 
-## Build from source
+---
 
-Use current stable Rust. Windows builds need MSVC and the Windows SDK with `rc.exe` available. macOS builds need Xcode. Linux packages and the exact CI build steps are in the [desktop workflow](.github/workflows/windows.yml).
-
-```sh
-cargo test --locked
-cargo run --release --locked
-```
-
-The UI uses [GPUI](https://github.com/zed-industries/gpui). A background worker handles Bluetooth Classic RFCOMM using Winsock, BlueZ or IOBluetooth. [Protocol adapters](src/protocol.rs) handle device-specific frames separately from the [dashboard](src/main.rs). The icon and original pixel landscape are generated by the scripts in `assets/` with Node.js 22 or newer.
-
-## Contributing
-
-For device reports include the exact model, firmware, OS, and which controls worked. Leave out Bluetooth addresses, serial numbers, and personal device names. New adapters should include sample frames, parser tests and a description of hardware checks.
-
-Thanks to [QuickBuds](https://github.com/spizganed/QuickBuds/blob/main/docs/OPPO-PROTOCOL.md) for the Realme protocol documentation, and to [ear (web)](https://github.com/radiance-project/ear-web) and [Nothing Windows UI](https://github.com/noiab3d/nothing-windows-ui) for reference material on Nothing and CMF devices.
-
-Independent community project. Blud is unaffiliated with the device manufacturers. [MIT license](LICENSE).
+[How we built Blud](ENGINEERING.md) · [All downloads](https://github.com/askpext/blud/releases) · [MIT license](LICENSE)
