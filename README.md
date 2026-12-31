@@ -8,9 +8,9 @@
   <strong><a href="https://github.com/askpext/blud/releases/download/v1.1.0/blud_1.1.0_amd64.deb">Download for Ubuntu</a></strong> ·
   <a href="https://github.com/askpext/blud/releases/download/v1.1.0/blud-1.1.0-linux-x64.tar.gz">Other Linux</a>
 </p>
-<img width="250" height="500" alt="flat,750x,075,f-pad,750x1000,f8f8f8 u3" src="https://github.com/user-attachments/assets/cdec8e92-a720-4eb3-a447-8c73b865ec8c" />
 
-<p align="center"><img src="assets/dashboard.png" width="360" alt="Blud showing connected realme Buds T200x, both earbuds at 100%, Ambient mode, Clear Bass and dual connection on."></p>
+
+<p align="center"> <img width="350" height="500" alt="flat,750x,075,f-pad,750x1000,f8f8f8 u3" src="https://github.com/user-attachments/assets/cdec8e92-a720-4eb3-a447-8c73b865ec8c" /> <img src="assets/dashboard.png" width="360" alt="Blud showing connected realme Buds T200x, both earbuds at 100%, Ambient mode, Clear Bass and dual connection on."></p>
 
 ## Get started
 
