@@ -37,6 +37,7 @@ The main reading is 80%. A CMF response uses different component IDs and a diffe
 | Model | Controls | Verification |
 | --- | --- | --- |
 | realme Buds T200x | Battery, ANC, ambient mode, four EQ presets, dual connection | Live Windows readings verified. Setting writes still need hardware validation. |
+| realme Buds T310 | Battery, ANC, ambient mode, four EQ presets, spatial audio (3D sound switch `0x1B`), dual connection | Live Windows readings and setting writes verified on firmware 1.1.0.45 over RFCOMM `0x079A`. |
 | CMF Buds 2a | Battery, noise control, dual connection, read-only listening mode | Experimental. Protocol tests only. |
 
 ### Basic support for 26 brands
@@ -53,7 +54,7 @@ The main reading is 80%. A CMF response uses different component IDs and a diffe
 | CMF, realme, Motorola, boAt | CMF Buds, realme Buds, moto buds bass, Airdopes |
 | Noise, TRIGGR, vivo, Skullcandy | Noise Buds, TRIGGR Ultrabuds, vivo TWS, Skullcandy Dime |
 
-Only the two exact models in the first table use vendor commands. All other matches use system information only. Blud never splits an overall reading into invented left and right levels. Windows reads the hands-free device property, Linux uses BlueZ and macOS looks for a main battery level in System Information. A device needs to appear in the OS Bluetooth list with a recognized name. Custom names and some BLE-only devices can be missed. Linux and macOS hardware support is experimental.
+Only the three exact models in the first table use vendor commands. All other matches use system information only. Blud never splits an overall reading into invented left and right levels. Windows reads the hands-free device property, Linux uses BlueZ and macOS looks for a main battery level in System Information. A device needs to appear in the OS Bluetooth list with a recognized name. Custom names and some BLE-only devices can be missed. Linux and macOS hardware support is experimental.
 
 The large percentage is the lower of the available earbud readings. A dash means the device has not reported a value. Try opening the case lid to check the case battery. If audio works but Blud gets no reply, close other control apps and refresh. A vendor app on a second device may be holding the Bluetooth control channel.
 

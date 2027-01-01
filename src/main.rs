@@ -316,8 +316,11 @@ impl Render for Blud {
             );
         }
         let presets = ["Nature Balance", "Bass Boost", "Clear Vocals", "Clear Bass"];
-        let editable =
-            v.active.as_ref().is_some_and(|d| d.model == Model::Realme) && state.eq.is_some();
+        let editable = v
+            .active
+            .as_ref()
+            .is_some_and(|d| matches!(d.model, Model::Realme | Model::RealmeT310))
+            && state.eq.is_some();
         let eq = match state.eq {
             Some(id) if editable => format!(
                 "{}  ›",
@@ -340,6 +343,49 @@ impl Render for Blud {
                     cx.notify()
                 }))
             });
+        let spatial_toggle = row()
+            .w(px(45.))
+            .h(px(24.))
+            .p(px(3.))
+            .rounded_full()
+            .bg(rgb(if state.spatial == Some(true) { MINT } else { TILE }))
+            .when(state.spatial == Some(true), |el| el.justify_end())
+            .child(
+                div()
+                    .size(px(18.))
+                    .rounded_full()
+                    .bg(rgb(if state.spatial == Some(true) { INK } else { PAPER })),
+            );
+        let spatial_row = row()
+            .w_full()
+            .h(px(47.))
+            .justify_between()
+            .border_t_1()
+            .border_color(rgb(TILE))
+            .child(label("Spatial audio", 15., FOAM))
+            .child(
+                row()
+                    .gap_2()
+                    .child(label(
+                        match state.spatial {
+                            Some(true) => "On",
+                            Some(false) => "Off",
+                            None => "—",
+                        },
+                        14.,
+                        MINT,
+                    ))
+                    .child(spatial_toggle),
+            )
+            .id("spatial")
+            .when_some(state.spatial, |el, b| {
+                el.cursor_pointer()
+                    .on_click(cx.listener(move |s, _, _, cx| s.change(Change::Spatial(!b), cx)))
+            });
+        let spatial_supported = v
+            .active
+            .as_ref()
+            .is_some_and(|d| d.model == Model::RealmeT310);
         let toggle = row()
             .w(px(45.))
             .h(px(24.))
@@ -384,6 +430,7 @@ impl Render for Blud {
             .child(label("Noise control", 15., FOAM).mb_2())
             .child(modes)
             .child(eqrow)
+            .when(spatial_supported, |el| el.child(spatial_row))
             .child(dual);
         let mut shell = div()
             .relative()
@@ -405,7 +452,7 @@ impl Render for Blud {
                     .overflow_hidden()
                     .bg(rgb(INK))
                     .w_full()
-                    .h(px(548.))
+                    .h(px(596.))
                     .child(hero)
                     .when(basic.is_none(),|el|el.child(cells).child(panel))
                     .when_some(basic,|el,brand|{
@@ -444,7 +491,14 @@ impl Render for Blud {
                             })),
                     )
                     .child(label("Device controls", 16., INK).font_weight(FontWeight::SEMIBOLD))
-                    .child(label("realme Buds T200x · CMF Buds 2a", 14., INK).mb_3())
+                    .child(
+                        label(
+                            "realme Buds T200x · realme Buds T310 · CMF Buds 2a",
+                            14.,
+                            INK,
+                        )
+                        .mb_3(),
+                    )
                     .child(
                         label(
                             format!("Basic support · {} brands", catalog::BRANDS.len()),
@@ -637,7 +691,7 @@ fn main() {
     #[cfg(windows)]
     let _tray = tray::Tray::new();
     application().run(|cx: &mut App| {
-        let bounds = Bounds::centered(None, size(px(464.), px(612.)), cx);
+        let bounds = Bounds::centered(None, size(px(464.), px(660.)), cx);
         cx.open_window(
             WindowOptions {
                 app_id: Some("io.askpext.blud".into()),
