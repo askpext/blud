@@ -48,6 +48,14 @@ Blud fills in the details it can read. Review them, click **Open GitHub issue**,
 
 We aim to list new models within **12 hours** of receiving enough details. Adding controls can take longer.
 
+## Want to help?
+
+We welcome pull requests, including first-time contributions. **Using AI? We do too.** Read through the changes and tell us what you tested.
+
+You can also help without writing code. Try Blud with your earbuds and share your results in an [open issue](https://github.com/askpext/blud/issues).
+
+[Read the contribution guide](CONTRIBUTING.md)
+
 ---
 
 [How we built Blud](ENGINEERING.md) · [All downloads](https://github.com/askpext/blud/releases) · [MIT license](LICENSE)
