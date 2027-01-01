@@ -1,5 +1,17 @@
 //! Bluetooth names are hints for discovery, never authorization to write settings.
 pub const BRANDS: &[(&str, &[&str])] = &[
+    ("TOZO", &["TOZO NC9"]),
+    (
+        "Shokz",
+        &[
+            "OpenRun Pro by Shokz",
+            "OpenRun Pro 2 by Shokz",
+            "Shokz OpenRun Pro 2",
+            "Shokz OpenRun Pro",
+            "OpenRun Pro 2",
+            "OpenRun Pro",
+        ],
+    ),
     ("Samsung", &["galaxy buds", "samsung galaxy buds"]),
     ("Apple", &["airpods"]),
     ("Google", &["pixel buds", "google pixel buds"]),
@@ -100,6 +112,11 @@ pub const BRANDS: &[(&str, &[&str])] = &[
 ];
 
 pub fn brand(name: &str) -> Option<&'static str> {
+    lookup(name).map(|(brand, _)| brand)
+}
+
+// Return a static family label so reports never need to copy a personal suffix.
+pub fn lookup(name: &str) -> Option<(&'static str, &'static str)> {
     let mut key = name
         .split_whitespace()
         .collect::<Vec<_>>()
@@ -112,12 +129,29 @@ pub fn brand(name: &str) -> Option<&'static str> {
         return None;
     }
     if key.contains("’s airpods") || key.contains("'s airpods") {
-        return Some("Apple");
+        return Some(("Apple", "AirPods"));
     }
-    BRANDS
-        .iter()
-        .find(|(_, prefixes)| prefixes.iter().any(|p| key.starts_with(p)))
-        .map(|entry| entry.0)
+    if let Some(rest) = key.strip_prefix("tozo-") {
+        key = format!("tozo {}", rest.trim_start());
+    }
+    BRANDS.iter().find_map(|&(brand, aliases)| {
+        aliases
+            .iter()
+            .copied()
+            .filter(|alias| {
+                let Some(prefix) = key.get(..alias.len()) else {
+                    return false;
+                };
+                if !prefix.eq_ignore_ascii_case(alias) {
+                    return false;
+                }
+                // These are model names. Other families use partial prefixes like WF-.
+                !matches!(brand, "TOZO" | "Shokz")
+                    || !key[alias.len()..].starts_with(char::is_alphanumeric)
+            })
+            .max_by_key(|a| a.len())
+            .map(|alias| (brand, alias))
+    })
 }
 #[cfg(test)]
 mod tests {

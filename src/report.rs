@@ -53,17 +53,11 @@ impl Report {
         let alias = d
             .filter(|d| matches!(d.model, Model::Basic(_)))
             .and_then(|d| clean_alias(&d.name));
-        let base = alias.as_deref().and_then(|name| {
-            catalog::BRANDS
-                .iter()
-                .find(|(b, _)| *b == brand)
-                .and_then(|(_, list)| {
-                    list.iter()
-                        .filter(|prefix| name.to_lowercase().starts_with(**prefix))
-                        .max_by_key(|v| v.len())
-                        .copied()
-                })
-        });
+        let base = d
+            .filter(|d| matches!(d.model, Model::Basic(_)))
+            .and_then(|d| catalog::lookup(&d.name))
+            .filter(|(detected, _)| *detected == brand)
+            .map(|(_, family)| family);
         let status = match d {
             None => "Not detected",
             Some(dev) if !dev.connected => "Paired, disconnected",
@@ -158,6 +152,40 @@ mod tests {
         assert!(clean_alias("Headset\n&assignee=me").is_none());
         assert!(clean_alias("Buds 00-01-AA-BB-CC-DD").is_none());
     }
+    #[test]
+    fn community_models_report_only_catalog_names() {
+        for (name, brand, family) in [
+            ("TOZO-NC9", "TOZO", "TOZO NC9"),
+            ("LE_TOZO- NC9", "TOZO", "TOZO NC9"),
+            ("Tozo   NC9 (Personal)", "TOZO", "TOZO NC9"),
+            ("OpenRun Pro by Shokz", "Shokz", "OpenRun Pro by Shokz"),
+            ("LE-Shokz OpenRun Pro", "Shokz", "Shokz OpenRun Pro"),
+            ("OpenRun Pro 2 by Shokz", "Shokz", "OpenRun Pro 2 by Shokz"),
+        ] {
+            let model = Model::detect(name);
+            assert_eq!(model, Some(Model::Basic(brand)), "{name}");
+            let mut view = View::default();
+            view.active = Some(Device {
+                model: model.unwrap(),
+                addr: 1,
+                connected: true,
+                name: name.into(),
+            });
+            let report = Report::new(&view);
+            assert_eq!(report.brand, brand);
+            assert_eq!(report.name(), family);
+            assert!(!report.url().contains("Personal"));
+        }
+        for name in [
+            "TOZO NC90",
+            "TOZO T10",
+            "OpenRun Project",
+            "OpenRun Pro by Shokz Avrcp Transport",
+        ] {
+            assert_eq!(Model::detect(name), None, "{name}");
+        }
+    }
+
     #[test]
     fn no_connection_required() {
         let url = Report::new(&View::default()).url();

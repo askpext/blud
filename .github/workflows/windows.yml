@@ -43,7 +43,7 @@ jobs:
         shell: pwsh
         run: |
           mkdir dist
-          Copy-Item target/release/blud.exe dist/Blud-1.1.0-windows-x64.exe
+          Copy-Item target/release/blud.exe dist/Blud-1.1.1-windows-x64.exe
           Add-Type -AssemblyName System.Drawing
           $icon=[Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path dist/*.exe).Path)
           if (!$icon) { throw "Missing icon" }
@@ -57,15 +57,15 @@ jobs:
           ldd target/release/blud
           cat > pkg/DEBIAN/control <<'EOF'
           Package: blud
-          Version: 1.1.0
+          Version: 1.1.1
           Architecture: amd64
           Maintainer: askpext <askpext@users.noreply.github.com>
           Depends: bluez, libbluetooth3, libxkbcommon-x11-0, libwayland-client0, libfontconfig1, libvulkan1, libc6 (>= 2.39), libx11-xcb1, libx11-6, libxcb1
           Description: Desktop controls for Bluetooth earbuds
           EOF
-          dpkg-deb --root-owner-group --build pkg dist/blud_1.1.0_amd64.deb
+          dpkg-deb --root-owner-group --build pkg dist/blud_1.1.1_amd64.deb
           dpkg-deb -c dist/*.deb
-          tar czf dist/blud-1.1.0-linux-x64.tar.gz -C pkg/usr bin share
+          tar czf dist/blud-1.1.1-linux-x64.tar.gz -C pkg/usr bin share
           xvfb-run -a timeout 8s target/release/blud || test $? = 124
       - if: runner.os == 'macOS'
         run: |
@@ -78,7 +78,7 @@ jobs:
           codesign -s - --force Blud.app
           codesign --verify --strict Blud.app
           file Blud.app/Contents/MacOS/blud | grep arm64
-          ditto -c -k --keepParent Blud.app dist/Blud-1.1.0-macos-arm64.zip
+          ditto -c -k --keepParent Blud.app dist/Blud-1.1.1-macos-arm64.zip
       - id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
