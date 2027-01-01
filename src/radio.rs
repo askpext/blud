@@ -74,6 +74,7 @@ impl Link {
                 && state.noise.is_some()
                 && state.eq.is_some()
                 && state.dual.is_some()
+                && (model != Model::RealmeT310 || state.spatial.is_some())
             {
                 break;
             }
@@ -81,6 +82,7 @@ impl Link {
         if state.battery == [None; 3]
             && state.noise.is_none()
             && state.eq.is_none()
+            && state.spatial.is_none()
             && state.dual.is_none()
         {
             return Err(std::io::ErrorKind::TimedOut.into());

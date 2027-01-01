@@ -46,6 +46,7 @@ impl Report {
         let d = view.active.as_ref();
         let (brand, model, support) = match d.map(|d| d.model) {
             Some(Model::Realme) => ("realme", "realme Buds T200x", "Realme adapter"),
+            Some(Model::RealmeT310) => ("realme", "realme Buds T310", "Realme T310 adapter"),
             Some(Model::Cmf) => ("CMF", "CMF Buds 2a", "CMF adapter"),
             Some(Model::Basic(brand)) => (brand, "Unknown model", "Basic"),
             None => ("Unknown", "Not listed", "Undetected"),
@@ -208,5 +209,32 @@ mod tests {
         assert_eq!(Report::new(&v).firmware, "1.0.12.3");
         Model::Cmf.update(&mut v.state, 0xc042, b"unrelated data");
         assert_eq!(Report::new(&v).firmware, NA);
+    }
+    #[test]
+    fn t310_report_uses_exact_model_name_and_no_address() {
+        let mut v = View::default();
+        v.active = Some(Device {
+            model: Model::RealmeT310,
+            addr: 0x112233445566,
+            connected: true,
+            name: "realme Buds T310".into(),
+        });
+        assert_eq!(Report::new(&v).status, "Connected, no control data");
+        v.state.noise = Some(2);
+        v.state.eq = Some(3);
+        v.state.dual = Some(false);
+        let mut fw = vec![0, 2];
+        fw.extend_from_slice(b"1,2,1.1.0.45,2,2,1.1.0.45");
+        Model::RealmeT310.update(&mut v.state, 0x8105, &fw);
+        Model::RealmeT310.update(&mut v.state, 0x8103, &[0, 0x12, 0x3c, 0x06]);
+        let r = Report::new(&v);
+        assert_eq!(r.brand, "realme");
+        assert_eq!(r.name(), "realme Buds T310");
+        assert_eq!(r.firmware, "1.1.0.45");
+        assert_eq!(r.product, "063C12");
+        assert_eq!(r.status, "Connected, control data received");
+        assert!(r.alias.is_none());
+        let url = r.url();
+        assert!(!url.contains("112233445566") && !url.contains(&0x112233445566u64.to_string()));
     }
 }

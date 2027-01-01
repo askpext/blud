@@ -33,9 +33,10 @@ Open **Devices → Supported devices** to browse models from **26 brands**. Most
 
 **TOZO NC9** and **Shokz OpenRun Pro** now have basic support. Keep the original Bluetooth name, such as `TOZO-NC9` or `OpenRun Pro by Shokz`.
 
-Two models have extra controls like the ones in the screenshot.
+Three models have extra controls like the ones in the screenshot.
 
 - **realme Buds T200x** — noise cancellation, ambient mode, equalizer presets and dual connection. We’ve verified live readings on Windows. Settings changes still need testing.
+- **realme Buds T310** — noise cancellation, ambient mode, equalizer presets, spatial audio (realme's 3D sound) and dual connection. Live readings and settings changes verified on Windows (firmware 1.1.0.45).
 - **CMF Buds 2a** — experimental noise control and dual connection. You can also see the listening mode.
 
 Mac and Linux support is experimental. [See which earbuds we recognize](ENGINEERING.md#hardware-coverage)
