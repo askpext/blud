@@ -3,6 +3,7 @@ use std::io::{self, Read};
 pub enum Model {
     Realme,
     RealmeT310,
+    RealmePreview(&'static str),
     Cmf,
     Basic(&'static str),
 }
@@ -10,17 +11,25 @@ impl Model {
     pub fn detect(name: &str) -> Option<Self> {
         match name.trim().to_ascii_lowercase().as_str() {
             "realme buds t200x" => Some(Self::Realme),
+            "realme buds n1" => Some(Self::RealmePreview("realme Buds N1")),
+            "realme buds air 7" | "realme buds air7" => {
+                Some(Self::RealmePreview("realme Buds Air 7"))
+            }
             "realme buds t310" => Some(Self::RealmeT310),
             "cmf buds 2a" => Some(Self::Cmf),
             _ => crate::catalog::brand(name).map(Self::Basic),
         }
     }
     fn realme_family(self) -> bool {
-        matches!(self, Self::Realme | Self::RealmeT310)
+        matches!(
+            self,
+            Self::Realme | Self::RealmeT310 | Self::RealmePreview(_)
+        )
     }
     pub fn services(self) -> &'static [u128] {
         match self {
             Self::Basic(_) => &[],
+            Self::RealmePreview(_) => &[0x0000079ad10211e19b2300025b00a5a5],
             Self::Realme => &[
                 0x0000079ad10211e19b2300025b00a5a5,
                 0x00001107d10211e19b2300025b00a5a5,
@@ -97,11 +106,17 @@ fn crc(bytes: &[u8]) -> u16 {
 }
 impl Model {
     pub fn frame(self, id: u16, seq: u8, data: &[u8]) -> Vec<u8> {
+        if let Self::RealmePreview(_) = self {
+            if !self.queries().contains(&(id, data)) {
+                return Vec::new();
+            }
+            return Self::RealmeT310.frame(id, seq, data);
+        }
         let [lo, hi] = id.to_le_bytes();
         let n = data.len() as u8;
         assert!(data.len() < 121);
         let mut out = match self {
-            Self::Basic(_) => return vec![],
+            Self::Basic(_) | Self::RealmePreview(_) => return vec![],
             Self::Realme | Self::RealmeT310 => vec![0xaa, 7 + n, 0, 0, lo, hi, seq, n, 0],
             Self::Cmf => vec![0x55, 0x60, 1, lo, hi, n, 0, seq],
         };
@@ -114,6 +129,14 @@ impl Model {
     pub fn queries(self) -> Vec<(u16, &'static [u8])> {
         match self {
             Self::Basic(_) => vec![],
+            // Handshake and reads only. No event subscription, pairing or setting changes.
+            Self::RealmePreview(_) => vec![
+                (0x100, &[]),
+                (0x103, &[]),
+                (0x106, &[]),
+                (0x10c, &[1, 1]),
+                (0x105, &[]),
+            ],
             Self::Realme => vec![
                 (0x100, &[]),
                 (0x103, &[]),
@@ -195,7 +218,7 @@ impl Model {
             let mut data = vec![0; n];
             r.read_exact(&mut data)?;
             // T310 pushes arrive with Slice=0x08 (unsolicited, unfragmented, same header layout).
-            let slice_ok = if self == Self::RealmeT310 {
+            let slice_ok = if matches!(self, Self::RealmeT310 | Self::RealmePreview(_)) {
                 matches!(data[0], 0 | 4 | 8)
             } else {
                 matches!(data[0], 0 | 4)
@@ -225,6 +248,12 @@ impl Model {
         }
     }
     pub fn update(self, s: &mut State, id: u16, p: &[u8]) {
+        if let Self::RealmePreview(_) = self {
+            if matches!(id, 0x8103 | 0x8105 | 0x8106 | 0x810c) {
+                Self::RealmeT310.update(s, id, p);
+            }
+            return;
+        }
         match (self, id, p) {
             (Self::Realme | Self::RealmeT310, 0x8103, [0, a, b, c, ..]) => {
                 s.product = Some(format!("{c:02X}{b:02X}{a:02X}"))
@@ -278,7 +307,8 @@ impl Model {
             (Self::Realme | Self::RealmeT310, 0x810c, [0, 1, 1, v, ..]) => {
                 s.noise = noise_mode(*v);
             }
-            (Self::RealmeT310, 0x0204, [3, 1, 1, v, ..]) | (Self::RealmeT310, 0x0204, [3, 1, v]) => {
+            (Self::RealmeT310, 0x0204, [3, 1, 1, v, ..])
+            | (Self::RealmeT310, 0x0204, [3, 1, v]) => {
                 s.noise = noise_mode(*v);
             }
             (Self::Cmf, 0xc01e | 0xe003, [1, v, ..]) => {
@@ -312,6 +342,52 @@ impl Model {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn preview_is_read_only() {
+        for (name, product) in [
+            ("realme Buds N1", 0x40),
+            ("realme buds Air 7", 0x48),
+            ("REALME Buds Air7", 0x48),
+        ] {
+            let m = Model::detect(name).unwrap();
+            assert!(matches!(m, Model::RealmePreview(_)));
+            assert_eq!(m.services(), &[0x0000079ad10211e19b2300025b00a5a5]);
+            let mut s = State::default();
+            for (id, p) in [
+                (0x8103, &[0, 0x12, product, 6][..]),
+                (0x8106, &[0, 3, 1, 92, 2, 80, 3, 0xff]),
+                (0x810c, &[0, 1, 1, 8]),
+                (0x8105, b"\0\x011,2,1.1.0.66"),
+            ] {
+                let frame = m.frame(id & 0x7fff, 1, if id == 0x810c { &[1, 1] } else { &[] });
+                assert_eq!(frame[0], 0xaa);
+                let reply = Model::RealmeT310.frame(id, 1, p);
+                let (cmd, data) = m.read(&mut reply.as_slice()).unwrap();
+                m.update(&mut s, cmd, &data);
+            }
+            assert_eq!(s.battery, [Some(92), Some(80), None]);
+            assert_eq!(s.product, Some(format!("06{product:02X}12")));
+            assert_eq!(s.firmware.as_deref(), Some("1.1.0.66"));
+            assert_eq!(s.noise, Some(1));
+            for c in [
+                Change::Noise(0),
+                Change::Eq(0),
+                Change::Dual(true),
+                Change::Spatial(true),
+            ] {
+                assert!(m.write(c, &s).is_none());
+            }
+            for id in [0x404, 0x406, 0x403, 0x205, 0x10c] {
+                assert!(m.frame(id, 1, &[1, 1, 8]).is_empty());
+            }
+        }
+        for name in ["realme Buds Air7 Pro", "realme Buds N1 Pro"] {
+            assert!(!matches!(
+                Model::detect(name),
+                Some(Model::RealmePreview(_))
+            ));
+        }
+    }
     #[test]
     fn captured_frames() {
         assert_eq!(
@@ -406,10 +482,7 @@ mod t310 {
 
     #[test]
     fn exact_model_detection_only() {
-        assert_eq!(
-            Model::detect("realme Buds T310"),
-            Some(Model::RealmeT310)
-        );
+        assert_eq!(Model::detect("realme Buds T310"), Some(Model::RealmeT310));
         assert_eq!(
             Model::detect("  REALME buds T310  "),
             Some(Model::RealmeT310)
@@ -431,12 +504,19 @@ mod t310 {
             Some(&0x0000079ad10211e19b2300025b00a5a5)
         );
         assert!(m.services().contains(&0x0000110100001000800000805f9b34fb));
-        assert!(Model::Basic("realme").write(Change::Noise(1), &State {
-            noise: Some(0),
-            eq: Some(0),
-            dual: Some(false),
-            ..State::default()
-        }).is_none());
+        assert!(
+            Model::Basic("realme")
+                .write(
+                    Change::Noise(1),
+                    &State {
+                        noise: Some(0),
+                        eq: Some(0),
+                        dual: Some(false),
+                        ..State::default()
+                    }
+                )
+                .is_none()
+        );
     }
 
     #[test]
@@ -444,15 +524,18 @@ mod t310 {
         let m = Model::RealmeT310;
         // Captured whole-message push: battery 90% left (01), 80% right (02), case 0 (03).
         let push = [
-            0xaa, 0x0f, 0x08, 0x00, 0x04, 0x02, 0x11, 0x08, 0x00, 0x01, 0x03, 0x02, 0x50, 0x01, 0x5a,
-            0x03, 0x00,
+            0xaa, 0x0f, 0x08, 0x00, 0x04, 0x02, 0x11, 0x08, 0x00, 0x01, 0x03, 0x02, 0x50, 0x01,
+            0x5a, 0x03, 0x00,
         ];
         let mut s = State::default();
         for n in 0..push.len() {
             assert!(m.read(&mut &push[..n]).is_err());
         }
         let (id, p) = m.read(&mut &push[..]).unwrap();
-        assert_eq!((id, p.as_slice()), (0x0204, &[1, 3, 2, 0x50, 1, 0x5a, 3, 0][..]));
+        assert_eq!(
+            (id, p.as_slice()),
+            (0x0204, &[1, 3, 2, 0x50, 1, 0x5a, 3, 0][..])
+        );
         m.update(&mut s, id, &p);
         assert_eq!(s.battery, [Some(90), Some(80), None]);
 
@@ -487,7 +570,11 @@ mod t310 {
         let m = Model::RealmeT310;
         let mut s = State::default();
 
-        m.update(&mut s, 0x8100, &[0, 0xbf, 0x1f, 0x5a, 0x20, 0x45, 0x04, 0x40, 0]);
+        m.update(
+            &mut s,
+            0x8100,
+            &[0, 0xbf, 0x1f, 0x5a, 0x20, 0x45, 0x04, 0x40, 0],
+        );
         m.update(&mut s, 0x8205, &[0, 3, 1, 0, 2, 0, 3, 0]);
         assert_eq!(s, State::default());
 
@@ -568,9 +655,10 @@ mod t310 {
         assert_eq!(m.write(Change::Noise(2), &s), Some((0x0404, vec![1, 1, 2])));
         assert_eq!(m.write(Change::Noise(3), &s), None);
 
-        assert_eq!(m.frame(0x0404, 7, &[1, 1, 8]), [
-            0xaa, 0x0a, 0, 0, 0x04, 0x04, 7, 3, 0, 1, 1, 8
-        ]);
+        assert_eq!(
+            m.frame(0x0404, 7, &[1, 1, 8]),
+            [0xaa, 0x0a, 0, 0, 0x04, 0x04, 7, 3, 0, 1, 1, 8]
+        );
 
         for i in 0..4 {
             let (id, p) = m.write(Change::Eq(i), &s).unwrap();
@@ -580,11 +668,17 @@ mod t310 {
         }
         assert_eq!(m.write(Change::Eq(4), &s), None);
 
-        assert_eq!(m.write(Change::Spatial(true), &s), Some((0x0403, vec![0x1b, 1])));
+        assert_eq!(
+            m.write(Change::Spatial(true), &s),
+            Some((0x0403, vec![0x1b, 1]))
+        );
         assert!(!Change::Spatial(true).confirmed(&s));
         m.update(&mut s, 0x810d, &[0, 1, 0x1b, 1]);
         assert!(Change::Spatial(true).confirmed(&s));
-        assert_eq!(m.write(Change::Spatial(false), &s), Some((0x0403, vec![0x1b, 0])));
+        assert_eq!(
+            m.write(Change::Spatial(false), &s),
+            Some((0x0403, vec![0x1b, 0]))
+        );
         m.update(&mut s, 0x810d, &[0, 1, 0x1b, 0]);
         assert!(Change::Spatial(false).confirmed(&s));
         assert_eq!(m.write(Change::Spatial(true), &s).unwrap().0, 0x0403);
@@ -594,7 +688,10 @@ mod t310 {
         m.update(&mut s, 0x810d, &[0, 1, 17, 1]);
         assert!(Change::Dual(true).confirmed(&s));
         assert!(!Change::Dual(false).confirmed(&s));
-        assert_eq!(m.write(Change::Dual(false), &s), Some((0x0403, vec![17, 0])));
+        assert_eq!(
+            m.write(Change::Dual(false), &s),
+            Some((0x0403, vec![17, 0]))
+        );
         m.update(&mut s, 0x810d, &[0, 1, 17, 0]);
         assert!(Change::Dual(false).confirmed(&s));
 

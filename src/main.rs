@@ -343,19 +343,25 @@ impl Render for Blud {
                     cx.notify()
                 }))
             });
-        let spatial_toggle = row()
-            .w(px(45.))
-            .h(px(24.))
-            .p(px(3.))
-            .rounded_full()
-            .bg(rgb(if state.spatial == Some(true) { MINT } else { TILE }))
-            .when(state.spatial == Some(true), |el| el.justify_end())
-            .child(
-                div()
-                    .size(px(18.))
-                    .rounded_full()
-                    .bg(rgb(if state.spatial == Some(true) { INK } else { PAPER })),
-            );
+        let spatial_toggle =
+            row()
+                .w(px(45.))
+                .h(px(24.))
+                .p(px(3.))
+                .rounded_full()
+                .bg(rgb(if state.spatial == Some(true) {
+                    MINT
+                } else {
+                    TILE
+                }))
+                .when(state.spatial == Some(true), |el| el.justify_end())
+                .child(div().size(px(18.)).rounded_full().bg(rgb(
+                    if state.spatial == Some(true) {
+                        INK
+                    } else {
+                        PAPER
+                    },
+                )));
         let spatial_row = row()
             .w_full()
             .h(px(47.))
@@ -432,6 +438,44 @@ impl Render for Blud {
             .child(eqrow)
             .when(spatial_supported, |el| el.child(spatial_row))
             .child(dual);
+        let panel = if v
+            .active
+            .as_ref()
+            .is_some_and(|d| matches!(d.model, Model::RealmePreview(_)))
+        {
+            let mode = match state.noise {
+                Some(0) => "Off",
+                Some(1) => "ANC",
+                Some(2) => "Ambient",
+                _ => "Unavailable",
+            };
+            let line = |key: &'static str, value: String| {
+                row()
+                    .justify_between()
+                    .child(label(key, 15., MINT))
+                    .child(label(value, 15., FOAM))
+            };
+            div()
+                .px(px(22.))
+                .child(label("Read-only preview", 16., FOAM).mb_2())
+                .child(line("Noise control", mode.into()))
+                .child(line(
+                    "Product ID",
+                    state
+                        .product
+                        .clone()
+                        .unwrap_or_else(|| "Unavailable".into()),
+                ))
+                .child(line(
+                    "Firmware",
+                    state
+                        .firmware
+                        .clone()
+                        .unwrap_or_else(|| "Unavailable".into()),
+                ))
+        } else {
+            panel
+        };
         let mut shell = div()
             .relative()
             .size_full()
@@ -491,14 +535,7 @@ impl Render for Blud {
                             })),
                     )
                     .child(label("Device controls", 16., INK).font_weight(FontWeight::SEMIBOLD))
-                    .child(
-                        label(
-                            "realme Buds T200x · realme Buds T310 · CMF Buds 2a",
-                            14.,
-                            INK,
-                        )
-                        .mb_3(),
-                    )
+                    .child(label("Read only · realme Buds N1 and Air 7", 14., INK).mb_3())
                     .child(
                         label(
                             format!("Basic support · {} brands", catalog::BRANDS.len()),

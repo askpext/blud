@@ -79,7 +79,9 @@ impl Link {
                 break;
             }
         }
-        if state.battery == [None; 3]
+        if !(matches!(model, Model::RealmePreview(_))
+            && (state.product.is_some() || state.firmware.is_some()))
+            && state.battery == [None; 3]
             && state.noise.is_none()
             && state.eq.is_none()
             && state.spatial.is_none()
@@ -115,6 +117,8 @@ pub fn start() -> (Sender<Request>, Receiver<View>) {
         let mut request = Request::Refresh;
         loop {
             let mut devices = list();
+            // Keep this test build off unrelated devices, even if they connect first.
+            devices.retain(|d| matches!(d.model, Model::RealmePreview(_)));
             devices.sort_by_key(|d| (!d.connected, matches!(d.model, Model::Basic(_))));
             if let Request::Select(id) = request {
                 selected = Some(id)
@@ -134,7 +138,7 @@ pub fn start() -> (Sender<Request>, Receiver<View>) {
             view.level = None;
             view.devices = devices;
             view.active = active.clone();
-            view.message = "Pair supported earbuds in Bluetooth settings".into();
+            view.message = "Pair realme Buds N1 or Air 7".into();
             if let Some(d) = active {
                 if !d.connected {
                     view.message = "Connect in Bluetooth settings".into();
@@ -186,7 +190,7 @@ pub fn start() -> (Sender<Request>, Receiver<View>) {
                             let ok = change.is_none_or(|c| c.confirmed(&s));
                             view.state = s;
                             if ok {
-                                "Connected"
+                                "Connected · Read only"
                             } else {
                                 "Change not confirmed · refresh"
                             }

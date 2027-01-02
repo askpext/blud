@@ -47,6 +47,7 @@ impl Report {
         let (brand, model, support) = match d.map(|d| d.model) {
             Some(Model::Realme) => ("realme", "realme Buds T200x", "Realme adapter"),
             Some(Model::RealmeT310) => ("realme", "realme Buds T310", "Realme T310 adapter"),
+            Some(Model::RealmePreview(name)) => ("realme", name, "Read-only preview"),
             Some(Model::Cmf) => ("CMF", "CMF Buds 2a", "CMF adapter"),
             Some(Model::Basic(brand)) => (brand, "Unknown model", "Basic"),
             None => ("Unknown", "Not listed", "Undetected"),
