@@ -3,10 +3,10 @@
 <p align="center">Check your earbuds’ battery and change supported settings right from your computer.<br>No phone app or account needed.</p>
 
 <p align="center">
-  <strong><a href="https://github.com/askpext/blud/releases/download/v1.1.1/Blud-1.1.1-windows-x64.exe">Download for Windows</a></strong> ·
-  <strong><a href="https://github.com/askpext/blud/releases/download/v1.1.1/Blud-1.1.1-macos-arm64.zip">Download for Mac</a></strong> ·
-  <strong><a href="https://github.com/askpext/blud/releases/download/v1.1.1/blud_1.1.1_amd64.deb">Download for Ubuntu</a></strong> ·
-  <a href="https://github.com/askpext/blud/releases/download/v1.1.1/blud-1.1.1-linux-x64.tar.gz">Other Linux</a>
+  <strong><a href="https://github.com/askpext/blud/releases/download/v1.2.0/Blud-1.2.0-windows-x64.exe">Download for Windows</a></strong> ·
+  <strong><a href="https://github.com/askpext/blud/releases/download/v1.2.0/Blud-1.2.0-macos-arm64.zip">Download for Mac</a></strong> ·
+  <strong><a href="https://github.com/askpext/blud/releases/download/v1.2.0/blud_1.2.0_amd64.deb">Download for Ubuntu</a></strong> ·
+  <a href="https://github.com/askpext/blud/releases/download/v1.2.0/blud-1.2.0-linux-x64.tar.gz">Other Linux</a>
 </p>
 
 
@@ -25,13 +25,13 @@
 | Ubuntu 24.04 (x64) | Open the downloaded `.deb` with App Center, click **Install**, then look for Blud in your apps. |
 | Other Linux (x64) | Extract the archive and run `bin/blud`. [Check system requirements](ENGINEERING.md#build-from-source). |
 
-Windows or macOS may warn you or block the app. The Windows download is unsigned and the Mac app hasn’t been notarized. [Release notes and checksums](https://github.com/askpext/blud/releases/tag/v1.1.1)
+Windows or macOS may warn you or block the app. The Windows download is unsigned and the Mac app hasn’t been notarized. [Release notes and checksums](https://github.com/askpext/blud/releases/tag/v1.2.0)
 
 ## Supported earbuds
 
-Open **Devices → Supported devices** to browse models from **26 brands**. Most show connection status and battery level when your computer provides it. A dash means the reading is unavailable.
+Open **Devices → Supported devices** to browse models from **27 brands**. Most show connection status and battery level when your computer provides it. A dash means the reading is unavailable.
 
-**TOZO NC9** and **Shokz OpenRun Pro** now have basic support. Keep the original Bluetooth name, such as `TOZO-NC9` or `OpenRun Pro by Shokz`.
+**Vention E11 Pro**, **TOZO NC9** and **Shokz OpenRun Pro** have basic support. Keep the original Bluetooth name, such as `Vention E11 Pro`, `TOZO-NC9` or `OpenRun Pro by Shokz`.
 
 Three models have extra controls like the ones in the screenshot.
 
