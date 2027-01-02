@@ -40,12 +40,13 @@ The main reading is 80%. A CMF response uses different component IDs and a diffe
 | realme Buds T310 | Battery, ANC, ambient mode, four EQ presets, spatial audio (3D sound switch `0x1B`), dual connection | Live Windows readings and setting writes verified on firmware 1.1.0.45 over RFCOMM `0x079A`. |
 | CMF Buds 2a | Battery, noise control, dual connection, read-only listening mode | Experimental. Protocol tests only. |
 
-### Basic support for 26 brands
+### Basic support for 27 brands
 
 **Devices → Supported devices** lists the catalog. For [recognized Bluetooth names](src/catalog.rs), Blud shows pairing and connection status, the computer's battery reading if available, and shortcuts to sound and Bluetooth settings.
 
 | Brand | Examples of recognized names |
 | --- | --- |
+| Vention | Vention E11 Pro, Vention E11 |
 | TOZO, Shokz | TOZO NC9, TOZO-NC9, OpenRun Pro by Shokz, Shokz OpenRun Pro 2 |
 | Samsung, Apple, Google, Sony | Galaxy Buds2 Pro, AirPods Pro, Pixel Buds Pro, WF-1000XM5 |
 | Bose, JBL, Jabra, Sennheiser | Bose QuietComfort Earbuds, JBL Tune Flex, Jabra Elite 7, MOMENTUM True Wireless |
@@ -74,7 +75,7 @@ For recognition only, add a distinctive family name to the catalog and test both
 
 ## Build from source
 
-The Linux archive needs BlueZ, bluetoothctl, glibc 2.39+ and a Vulkan-capable graphics driver. On Ubuntu 24.04 you can also install the downloaded package with `sudo apt install ./blud_1.1.1_amd64.deb` from the download folder.
+The Linux archive needs BlueZ, bluetoothctl, glibc 2.39+ and a Vulkan-capable graphics driver. On Ubuntu 24.04 you can also install the downloaded package with `sudo apt install ./blud_1.2.0_amd64.deb` from the download folder.
 
 Use current stable Rust. Windows builds need MSVC and the Windows SDK with `rc.exe` available. macOS builds need Xcode. Linux packages and the exact CI build steps are in the [desktop workflow](.github/workflows/windows.yml).
 

@@ -1,5 +1,6 @@
 //! Bluetooth names are hints for discovery, never authorization to write settings.
 pub const BRANDS: &[(&str, &[&str])] = &[
+    ("Vention", &["Vention E11 Pro", "Vention E11"]),
     ("TOZO", &["TOZO NC9"]),
     (
         "Shokz",
@@ -134,6 +135,13 @@ pub fn lookup(name: &str) -> Option<(&'static str, &'static str)> {
     if let Some(rest) = key.strip_prefix("tozo-") {
         key = format!("tozo {}", rest.trim_start());
     }
+    if let Some(rest) = key.strip_prefix("vention ") {
+        let model = rest.strip_prefix("echo lite ").unwrap_or(rest);
+        key = match model.strip_prefix("e11pro") {
+            Some(suffix) => format!("vention e11 pro{suffix}"),
+            None => format!("vention {model}"),
+        };
+    }
     BRANDS.iter().find_map(|&(brand, aliases)| {
         aliases
             .iter()
@@ -146,7 +154,7 @@ pub fn lookup(name: &str) -> Option<(&'static str, &'static str)> {
                     return false;
                 }
                 // These are model names. Other families use partial prefixes like WF-.
-                !matches!(brand, "TOZO" | "Shokz")
+                !matches!(brand, "TOZO" | "Shokz" | "Vention")
                     || !key[alias.len()..].starts_with(char::is_alphanumeric)
             })
             .max_by_key(|a| a.len())

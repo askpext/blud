@@ -3,7 +3,7 @@
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>Blud</string>
 <key>CFBundleIdentifier</key><string>io.askpext.blud</string>
-<key>CFBundleShortVersionString</key><string>1.1.1</string>
+<key>CFBundleShortVersionString</key><string>1.2.0</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>CFBundleExecutable</key><string>blud</string>
 <key>CFBundleIconFile</key><string>blud.icns</string>

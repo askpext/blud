@@ -156,6 +156,10 @@ mod tests {
     #[test]
     fn community_models_report_only_catalog_names() {
         for (name, brand, family) in [
+            ("vention e11 pro", "Vention", "Vention E11 Pro"),
+            ("LE_VENTION E11Pro (Personal)", "Vention", "Vention E11 Pro"),
+            ("Vention Echo Lite E11 Pro", "Vention", "Vention E11 Pro"),
+            ("Vention E11", "Vention", "Vention E11"),
             ("TOZO-NC9", "TOZO", "TOZO NC9"),
             ("LE_TOZO- NC9", "TOZO", "TOZO NC9"),
             ("Tozo   NC9 (Personal)", "TOZO", "TOZO NC9"),
@@ -178,6 +182,10 @@ mod tests {
             assert!(!report.url().contains("Personal"));
         }
         for name in [
+            "Vention E110",
+            "Vention E11 Pro Avrcp Transport",
+            "Vention USB Adapter",
+            "E11 Pro",
             "TOZO NC90",
             "TOZO T10",
             "OpenRun Project",

@@ -5,6 +5,25 @@ use windows_sys::{
     core::GUID,
 };
 
+fn device_model(name: &str, class: u32) -> Option<Model> {
+    Model::detect(name).or_else(|| (class & 0x1f00 == 0x0400).then_some(Model::Basic("Unknown")))
+}
+
+#[test]
+fn vention_detection_does_not_require_audio_class() {
+    for class in [0, 0x0404] {
+        assert_eq!(
+            device_model("Vention E11 Pro", class),
+            Some(Model::Basic("Vention"))
+        );
+    }
+    assert_eq!(
+        device_model("Other headset", 0x0404),
+        Some(Model::Basic("Unknown"))
+    );
+    assert_eq!(device_model("Vention USB Adapter", 0), None);
+}
+
 pub fn list() -> Vec<Device> {
     let mut devices = vec![];
     let search = BLUETOOTH_DEVICE_SEARCH_PARAMS {
@@ -26,9 +45,7 @@ pub fn list() -> Vec<Device> {
                 let name = String::from_utf16_lossy(
                     info.szName.split(|c| *c == 0).next().unwrap_or_default(),
                 );
-                if let Some(model) = Model::detect(&name).or_else(|| {
-                    (info.ulClassofDevice & 0x1f00 == 0x0400).then_some(Model::Basic("Unknown"))
-                }) {
+                if let Some(model) = device_model(&name, info.ulClassofDevice) {
                     devices.push(Device {
                         name,
                         model,
